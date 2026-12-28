@@ -125,3 +125,27 @@ describe('Pages', () => {
     expect(pages.items().map((item) => item.id)).toEqual(['in-section'])
   })
 })
+
+describe('scanPage: fonts', () => {
+  it('leaves out a font that is only on spaces', async () => {
+    const segment = (family: string, characters: string): object => ({
+      characters,
+      fontName: { family, style: 'Regular' },
+      fontSize: 12
+    })
+    const text = {
+      ...node('text', 'TEXT'),
+      characters: 'Hello ',
+      strokes: [],
+      effects: [],
+      fills: [{ type: 'SOLID' }],
+      textDecoration: 'NONE',
+      getStyledTextSegments: () => [segment('Inter', 'Hello'), segment('Helvetica', ' ')]
+    }
+    const empty = { ...text, id: 'empty', characters: ' \u200b\n' }
+    const page = node('page', 'FRAME', [text, empty] as unknown as Fake[])
+    const found = await scanPage(asPage(page), () => false)
+    expect(found?.scan.fonts.map((font) => font.family)).toEqual(['Inter'])
+    expect(found?.scan.textCount).toBe(1)
+  })
+})

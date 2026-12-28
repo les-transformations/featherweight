@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mergeFontUsage } from '../src/lib/fontInventory'
 import { FontStop } from '../src/lib/fontStops'
 import { issuesOf, pageNotices } from '../src/lib/pageIssues'
-import { fontsOf, preflightOf } from '../src/lib/pageScans'
+import { fontsOf, pagesOfFamilies, preflightOf } from '../src/lib/pageScans'
 import { FontUsage, FrameItem, PageScan, TextReject } from '../src/lib/types'
 
 function font(family: string, nodeIds: string[], charCount = 10, size = 12): FontUsage {
@@ -49,6 +49,13 @@ describe('the pages that count', () => {
   it('an unticked page brings in no fonts and no problems', () => {
     expect(fontsOf([page('1')], scans).map((usage) => usage.family)).toEqual(['Inter'])
     expect(preflightOf([page('2')], scans, {})?.textRejects).toEqual([])
+  })
+
+  it('knows which pages a font is on, by their place in the PDF', () => {
+    expect([...pagesOfFamilies([page('2'), page('1')], scans)]).toEqual([
+      ['Nexa', [1]],
+      ['Inter', [1, 2]]
+    ])
   })
 
   it('says nothing while a page is still being read', () => {

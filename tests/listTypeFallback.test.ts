@@ -90,7 +90,8 @@ describe('extractText — a paragraph type the plugin API has no name for', () =
       ])
     ).toEqual([
       [0, 5, 'Bold', 'NONE'],
-      [5, 6, 'Regular', 'NONE'],
+      // The line break, which takes the font before it
+      [5, 6, 'Bold', 'NONE'],
       [6, 10, 'Regular', 'UNORDERED'],
       [10, 13, 'Regular', 'NONE']
     ])

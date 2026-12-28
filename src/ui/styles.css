@@ -1035,7 +1035,7 @@ svg {
   border-radius: 8px;
 }
 
-.line-head:hover {
+.line-head:not([aria-expanded='true']):hover {
   background: var(--figma-color-bg-secondary);
 }
 
@@ -1250,41 +1250,4 @@ svg {
 
 .inside-text p + p {
   margin-top: 6px;
-}
-
-.images {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-.images th,
-.images td {
-  width: 88px;
-  padding: 6px 0;
-  text-align: right;
-}
-
-.images th {
-  color: var(--figma-color-text-secondary);
-  font-weight: 400;
-}
-
-.images th:first-child,
-.images td:first-child {
-  width: auto;
-  text-align: left;
-}
-
-.images td {
-  border-top: 1px solid var(--figma-color-border);
-}
-
-.images button {
-  display: block;
-  max-width: 100%;
-}
-
-.images button:hover {
-  color: var(--figma-color-text-brand);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { isOffPage, screenTextNode } from '../src/main/text'
+import { TextSegment } from '../src/lib/types'
+import { isOffPage, screenTextNode, withoutBlankFonts } from '../src/main/text'
 
 const MIXED = Symbol('mixed')
 Object.assign(globalThis, { figma: { mixed: MIXED } })
@@ -272,5 +273,27 @@ describe('screenTextNode: compositing', () => {
 
   it('stops at the page', () => {
     expect(code(fakeText(plain, { parent: frame() }))).toBeNull()
+  })
+})
+
+describe('withoutBlankFonts', () => {
+  const part = (start: number, end: number, family: string): TextSegment =>
+    ({ start, end, fontName: { family, style: 'Regular' } }) as TextSegment
+  const families = (segments: TextSegment[], text: string): string[] =>
+    withoutBlankFonts(segments, text).map((segment) => segment.fontName.family)
+
+  it('a space takes the font of the text before it, or after it at the start', () => {
+    expect(families([part(0, 5, 'Inter'), part(5, 6, 'Helvetica')], 'Hello ')).toEqual([
+      'Inter',
+      'Inter'
+    ])
+    expect(families([part(0, 1, 'Helvetica'), part(1, 6, 'Inter')], '\nHello')).toEqual([
+      'Inter',
+      'Inter'
+    ])
+  })
+
+  it('leaves fonts with something to read alone', () => {
+    expect(families([part(0, 5, 'Inter'), part(5, 6, 'Nexa')], 'Hello!')).toEqual(['Inter', 'Nexa'])
   })
 })

@@ -1,12 +1,11 @@
 import { IconCheck16, IconClose16, IconFolder16 } from '@create-figma-plugin/ui'
 import { emit } from '@create-figma-plugin/utilities'
 import { Fragment, JSX } from 'preact'
-import { useRef } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 
-import { FontFamilyRow, fontFamilies } from '../lib/fontFamilies'
+import { fontFamilies } from '../lib/fontFamilies'
 import { FontStop } from '../lib/fontStops'
 import { fitsWithin, formatBytes, remainingBytes, upsertFont, usedBytes } from '../lib/fontStore'
-import { isGoogleFamily } from '../lib/googleFonts'
 import { t } from '../lib/i18n'
 import { CLIENT_STORAGE_LIMIT, FontSaveHandler, FontUsage, StoredFont } from '../lib/types'
 import { awaitResponse, nextRequestId } from './bridge'
@@ -32,9 +31,11 @@ import { screenUpload } from './fontScreen'
 import { Button, IconButton, LinkButton, Option } from './parts'
 
 type Props = {
+  /** The fonts that go into the PDF, the most used first */
   fonts: FontUsage[]
-  /** The ones whose text can become real text */
-  needed: FontUsage[]
+  /** The pages each family is on */
+  pages: ReadonlyMap<string, number[]>
+  pageCount: number
   stops: FontStop[]
   stored: StoredFont[]
   onOutline: (family: string, outlined: boolean) => void
@@ -43,13 +44,24 @@ type Props = {
   onRetryDownloads: () => void
 }
 
+/** More than this many fonts make a list nobody reads */
+const FONTS_SHOWN = 6
+
 export function FontsInside(props: Props): JSX.Element {
-  const { fonts, needed, stops, stored } = props
+  const { fonts, stops, stored } = props
+  const [all, setAll] = useState(false)
   const scan = useFontScanState()
   const open = stops.filter((stop) => !stop.outlined)
   const outlined = stops.filter((stop) => stop.outlined)
   const stopped = new Set(stops.map((stop) => stop.family))
-  const families = fontFamilies(fonts, stored, needed).filter((row) => !stopped.has(row.family))
+  const order = [...new Set(fonts.map((font) => font.family))]
+  const families = fontFamilies(fonts, stored)
+    .filter((row) => !stopped.has(row.family))
+    .sort((a, b) => order.indexOf(a.family) - order.indexOf(b.family))
+  const shown =
+    all || families.length <= FONTS_SHOWN + 1 ? families : families.slice(0, FONTS_SHOWN)
+  const rest = families.length - shown.length
+  const onPages = (family: string): string => whereUsed(props.pages.get(family), props.pageCount)
   const busy = scan.progress !== null
   const canFind = open.some((stop) => stop.why !== 'failed')
 
@@ -75,6 +87,7 @@ export function FontsInside(props: Props): JSX.Element {
         <StopCard
           key={stop.family}
           stop={stop}
+          where={onPages(stop.family)}
           busy={busy}
           folder={open.length === 1 && canFind ? folder : null}
           onPick={(files) => look(stop.family, files)}
@@ -91,17 +104,23 @@ export function FontsInside(props: Props): JSX.Element {
       )}
       <ScanResult stored={stored} />
       {outlined.map((stop) => (
-        <OutlinedCard key={stop.family} stop={stop} onOutline={props.onOutline} />
+        <Option
+          key={stop.family}
+          ticked
+          label={t('stops.outlineNamed', { family: stop.family })}
+          help={`${stylesOf(stop)} · ${onPages(stop.family)}`}
+          onChange={(value) => props.onOutline(stop.family, value)}
+        />
       ))}
 
       {fonts.length === 0 ? <p class="note">{t('fonts.none')}</p> : null}
       {families.length === 0 ? null : open.length > 0 ? (
         <p class="note">
-          {t('fonts.ready', { families: families.map((row) => row.family).join(', ') })}
+          {t('fonts.ready', { families: shown.map((row) => row.family).join(', '), rest })}
         </p>
       ) : (
         <div class="font-rows">
-          {families.map((row) => (
+          {shown.map((row) => (
             <button
               key={row.family}
               type="button"
@@ -112,14 +131,19 @@ export function FontsInside(props: Props): JSX.Element {
               <span class="grow cut soft">
                 {row.styles.map((style) => style.usage.style).join(', ')}
               </span>
-              <span class="soft">{sourceOf(row)}</span>
-              {row.styles.some((style) => style.availability.kind === 'missing') ? null : (
-                <span class="good">
-                  <IconCheck16 />
-                </span>
-              )}
+              <span class="soft">{onPages(row.family)}</span>
+              <span class="good">
+                <IconCheck16 />
+              </span>
             </button>
           ))}
+        </div>
+      )}
+      {rest === 0 || open.length > 0 ? null : (
+        <div>
+          <LinkButton onClick={() => setAll(true)}>
+            {t('fonts.showRest', { count: rest })}
+          </LinkButton>
         </div>
       )}
       {stored.length === 0 ? null : (
@@ -136,16 +160,21 @@ export function FontsInside(props: Props): JSX.Element {
   )
 }
 
-/** Fonts that only occur in text that stays a drawing anyway don't need a file */
-function sourceOf(row: FontFamilyRow): string {
-  const kinds = new Set(row.styles.map((style) => style.availability.kind))
-  if (kinds.has('missing')) return t('fonts.sourceNone')
-  if (kinds.has('uploaded')) return t('fonts.sourceYours')
-  return t(isGoogleFamily(row.family) ? 'fonts.sourceGoogle' : 'fonts.sourceFree')
+function stylesOf(stop: FontStop): string {
+  return stop.fonts.map((font) => font.style).join(', ')
+}
+
+const PAGES_NAMED = 3
+
+function whereUsed(pages: readonly number[] = [], pageCount: number): string {
+  if (pages.length === pageCount && pageCount > 1) return t('fonts.everyPage')
+  if (pages.length > PAGES_NAMED) return t('pages.many', { count: pages.length })
+  return t('pages.numbers', { count: pages.length, list: pages.join(', '), rest: 0 })
 }
 
 function StopCard({
   stop,
+  where,
   busy,
   folder,
   onPick,
@@ -154,6 +183,7 @@ function StopCard({
   onRetry
 }: {
   stop: FontStop
+  where: string
   busy: boolean
   folder: JSX.Element | null
   onPick: (files: File[]) => void
@@ -161,13 +191,14 @@ function StopCard({
   onOpenFamily: Props['onOpenFamily']
   onRetry: () => void
 }): JSX.Element {
-  const styles = stop.fonts.map((font) => font.style).join(', ')
   return (
     <div class="panel panel-warn">
       <div>
         <div class="strong warn">{stop.family}</div>
         <p>
-          {styles}. {t(`stops.${stop.why}`)}{' '}
+          {stylesOf(stop)} · {where}
+          <br />
+          {t(`stops.${stop.why}`)}{' '}
           {stop.why === 'failed' ? null : (
             <LinkButton onClick={() => onOpenFamily(stop.family)}>{t('stops.byStyle')}</LinkButton>
           )}
@@ -187,29 +218,6 @@ function StopCard({
       </div>
       <Option
         ticked={false}
-        label={t('stops.outline')}
-        help={t('stops.outlineSays')}
-        onChange={(value) => onOutline(stop.family, value)}
-      />
-    </div>
-  )
-}
-
-function OutlinedCard({
-  stop,
-  onOutline
-}: {
-  stop: FontStop
-  onOutline: Props['onOutline']
-}): JSX.Element {
-  return (
-    <div class="panel">
-      <div>
-        <span class="strong">{stop.family}</span>{' '}
-        <span class="soft">{stop.fonts.map((font) => font.style).join(', ')}</span>
-      </div>
-      <Option
-        ticked
         label={t('stops.outline')}
         help={t('stops.outlineSays')}
         onChange={(value) => onOutline(stop.family, value)}

@@ -122,11 +122,9 @@ const MESSAGES = {
       .join(', '),
   'fonts.unused': 'All text is exported as outlines, so no fonts are needed.',
   'fonts.none': 'There is no text on these pages that needs a font.',
-  'fonts.ready': 'Ready: {families}',
-  'fonts.sourceGoogle': 'Google font',
-  'fonts.sourceFree': 'Free font',
-  'fonts.sourceYours': 'Your file',
-  'fonts.sourceNone': 'Only in outlined text',
+  'fonts.ready': (p) => `Ready: ${p.families}${Number(p.rest) > 0 ? ` and ${p.rest} more` : ''}`,
+  'fonts.showRest': (p) => `Show ${n(Number(p.count), 'more font', 'more fonts')}`,
+  'fonts.everyPage': 'Every page',
   'fonts.chooseFolder': 'Choose font folder…',
   'fonts.storage': 'Saved fonts, {used} of {limit} MB',
   'fonts.found': (p) =>
@@ -172,6 +170,7 @@ const MESSAGES = {
   'stops.addFile': 'Add font file…',
   'stops.byStyle': 'Details',
   'stops.outline': 'Use outlines for this font',
+  'stops.outlineNamed': 'Use outlines for {family}',
   'stops.outlineSays': 'Looks the same, but the file gets bigger.',
 
   'family.gone': 'These pages no longer use this font.',
@@ -206,18 +205,6 @@ const MESSAGES = {
   'images.scale': 'Scale',
   'images.scaleSays': (p) =>
     `Stays sharp zoomed to ${Number(p.scale) * 100}%, or ${Math.round(Number(p.scale) * 72)} DPI in print.`,
-  'images.seeAll': (p) => (Number(p.count) === 1 ? 'See the image' : `See all ${p.count} images`),
-  'images.allSmaller': (p) =>
-    `${p.shrink} of ${n(Number(p.total), 'image', 'images')} get smaller, ${p.percent}% fewer pixels in all.`,
-  'images.allKept': (p) =>
-    `${n(Number(p.total), 'image', 'images')}, already small enough to stay as they are.`,
-  'images.capped': (p) =>
-    `${n(Number(p.count), 'image is', 'images are')} held back by the largest size of ${p.max} px. You can raise it under Advanced.`,
-  'images.headName': 'Image',
-  'images.headNow': 'Now',
-  'images.headAfter': 'In the PDF',
-  'images.same': 'same',
-  'images.trimmed': 'trimmed',
 
   'text.title': 'Text and links',
   'text.real': 'Real text, links kept',
@@ -254,7 +241,6 @@ const MESSAGES = {
   'advanced.version': 'Version {version}',
 
   'behind.outlined': 'Text that will be outlined',
-  'behind.images': 'Images',
   'behind.storage': 'Saved fonts',
   'behind.inside': 'Text inside the PDF',
   'outlined.help':

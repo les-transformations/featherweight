@@ -107,6 +107,7 @@ function fakeText(id: string, characters = 'Hello'): FakeText {
       {
         start: 0,
         end: characters.length,
+        characters,
         fontName: { family: 'Inter', style: 'Regular' },
         fontSize: 16,
         fills: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }],

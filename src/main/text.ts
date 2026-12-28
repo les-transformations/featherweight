@@ -1,4 +1,5 @@
 import { intersect } from '../lib/clipRect'
+import { isBlank } from '../lib/ignorable'
 import { arrange } from '../lib/readingOrder'
 import { featureKey } from '../lib/runStyle'
 import { transformScale } from '../lib/imageTarget'
@@ -200,7 +201,7 @@ export async function extractText(
 
     const styled = styledSegments(node)
     if (styled === null) return { failed: { code: 'reject.paragraphType' } }
-    const segments = styled.map((segment): TextSegment => ({
+    const own = styled.map((segment): TextSegment => ({
       start: segment.start,
       end: segment.end,
       fontName: { family: segment.fontName.family, style: segment.fontName.style },
@@ -226,6 +227,7 @@ export async function extractText(
           : { type: segment.hyperlink.type, value: segment.hyperlink.value ?? '' },
       features: featuresOf(segment)
     }))
+    const segments = withoutBlankFonts(own, node.characters)
 
     const outline =
       segments.some((segment) => segment.listType === 'ORDERED') || needsShaping(node.characters)
@@ -256,7 +258,7 @@ export async function extractText(
         svg,
         ...(outline === undefined ? {} : { outline }),
         ...(node.textTruncation === 'ENDING' ? { truncates: true as const } : {}),
-        looks: [...new Set(styled.map(lookOf))],
+        looks: [...new Set(styled.filter(({ characters }) => !isBlank(characters)).map(lookOf))],
         offset: { x: box.x - frameBox.x, y: box.y - frameBox.y },
         segments,
         ...(inkWidth === undefined ? {} : { inkWidth })
@@ -270,6 +272,24 @@ export async function extractText(
       }
     }
   }
+}
+
+/**
+ * Spaces take the font of the text before them. Pasted text often has a space or an empty line in some other
+ * font, and nobody should have to find a font file for that.
+ */
+export function withoutBlankFonts(
+  segments: readonly TextSegment[],
+  characters: string
+): TextSegment[] {
+  const blank = segments.map(({ start, end }) => isBlank(characters.slice(start, end)))
+  let font = segments[blank.indexOf(false)]?.fontName
+  return segments.map((segment, index) => {
+    if (font === undefined) return segment
+    if (blank[index]) return { ...segment, fontName: font }
+    font = segment.fontName
+    return segment
+  })
 }
 
 /** Font features by their OpenType names. Figma sets small caps apart, as a kind of upper case */

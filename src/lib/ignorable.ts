@@ -34,3 +34,8 @@ export function stripIgnorable(text: string): string {
   }
   return out
 }
+
+/** Nothing to see: only spaces, line breaks and characters without a shape */
+export function isBlank(text: string): boolean {
+  return stripIgnorable(text).trim() === ''
+}

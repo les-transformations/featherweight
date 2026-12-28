@@ -7,11 +7,10 @@ import { suggestName } from '../lib/fileName'
 import { fontStops, neededFonts } from '../lib/fontStops'
 import { t } from '../lib/i18n'
 import { issuesOf, pageNotices } from '../lib/pageIssues'
-import { fontsOf, preflightOf } from '../lib/pageScans'
+import { fontsOf, pagesOfFamilies, preflightOf } from '../lib/pageScans'
 import { DEFAULT_AUTHOR, NOTHING_TYPED, resolveDetails, TypedDetails } from '../lib/pdfDetails'
 import { forecastImages } from '../lib/preflight'
 import { DEFAULT_SETTINGS, FrameItem, FrameThumbsRequestHandler } from '../lib/types'
-import { AllImages } from './AllImages'
 import { Done, DoneLine, Stopped, Working } from './ExportStep'
 import { FontFamilyPage } from './FontFamilyPage'
 import { FontsInside } from './FontsInside'
@@ -49,8 +48,7 @@ class ErrorBoundary extends Component<{ children: ComponentChildren }, { crashed
 }
 
 /** A screen behind a link, on top of the step it was opened from */
-type Subpage =
-  { kind: 'outlined' | 'images' | 'storage' | 'inside' } | { kind: 'family'; family: string }
+type Subpage = { kind: 'outlined' | 'storage' | 'inside' } | { kind: 'family'; family: string }
 
 function toggled<T>(all: ReadonlySet<T>, one: T): ReadonlySet<T> {
   const next = new Set(all)
@@ -86,6 +84,7 @@ function AppBody(): JSX.Element {
     () => (settings.embedText ? neededFonts(fonts, preflight?.textRejects ?? []) : []),
     [fonts, preflight, settings.embedText]
   )
+  const fontPages = useMemo(() => pagesOfFamilies(pages.ticked, scans), [pages.ticked, scans])
   const downloads = useFontDownloads(needed, preflight !== null)
   const stops = fontStops(needed, storedFonts, downloads.failed, outlinedFamilies)
   const missing = stops.filter((stop) => !stop.outlined).map((stop) => stop.family)
@@ -216,8 +215,9 @@ function AppBody(): JSX.Element {
         }}
         fonts={
           <FontsInside
-            fonts={fonts}
-            needed={needed}
+            fonts={needed}
+            pages={fontPages}
+            pageCount={pages.ticked.length}
             stops={stops}
             stored={storedFonts}
             onOutline={(family, outlined) =>
@@ -231,7 +231,6 @@ function AppBody(): JSX.Element {
           />
         }
         images={preflight === null ? null : forecastImages(preflight, settings)}
-        onSeeImages={() => setSubpage({ kind: 'images' })}
         typed={typed}
         suggested={{ name: suggested, author: DEFAULT_AUTHOR }}
         fileName={fileName}
@@ -276,9 +275,6 @@ function AppBody(): JSX.Element {
           onBack={() => setSubpage(null)}
         >
           {subpage.kind === 'outlined' ? <OutlinedTexts issues={issues} /> : null}
-          {subpage.kind === 'images' && preflight !== null ? (
-            <AllImages preflight={preflight} settings={settings} />
-          ) : null}
           {subpage.kind === 'storage' ? (
             <FontStoragePage stored={storedFonts} fonts={fonts} />
           ) : null}

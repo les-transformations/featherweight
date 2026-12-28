@@ -1,4 +1,5 @@
 import { fontKey } from '../lib/fontInventory'
+import { isBlank } from '../lib/ignorable'
 import {
   PageTarget,
   PdfPart,
@@ -225,6 +226,8 @@ async function prepareText(
       continue
     }
 
+    if (isBlank(node.characters)) continue
+
     const screened = screenTextNode(node, clone)
     if (!screened.ok) {
       fallbacks.push({ nodeId: reportId, reason: screened.reason })
@@ -290,8 +293,8 @@ async function prepareText(
 
 function chosenOutline(node: TextNode, fonts: ReadonlySet<string> | undefined): Reason | null {
   if (fonts === undefined || fonts.size === 0) return null
-  for (const { fontName } of node.getStyledTextSegments(['fontName'])) {
-    if (fonts.has(fontKey(fontName))) {
+  for (const { fontName, characters } of node.getStyledTextSegments(['fontName'])) {
+    if (!isBlank(characters) && fonts.has(fontKey(fontName))) {
       const { family, style } = fontName
       return { code: 'reject.outlineChosen', params: { family, style } }
     }

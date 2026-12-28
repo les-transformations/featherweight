@@ -1,4 +1,5 @@
 import { mergeFontUsage } from './fontInventory'
+import { neededFonts } from './fontStops'
 import { PixelSize } from './imageDensity'
 import { FontUsage, FrameItem, PageScan, Preflight } from './types'
 
@@ -31,6 +32,23 @@ export function preflightOf(
 
 export function fontsOf(pages: readonly FrameItem[], scans: Scans): FontUsage[] {
   return mergeFontUsage(pages.map((page) => scans.get(page.id)?.fonts ?? []))
+}
+
+/** The pages each font goes into the PDF on, by their place in it */
+export function pagesOfFamilies(
+  pages: readonly FrameItem[],
+  scans: Scans
+): ReadonlyMap<string, number[]> {
+  const found = new Map<string, number[]>()
+  pages.forEach((page, index) => {
+    const scan = scans.get(page.id)
+    if (scan === undefined) return
+    const families = neededFonts(scan.fonts, scan.textRejects).map((font) => font.family)
+    for (const family of new Set(families)) {
+      found.set(family, [...(found.get(family) ?? []), index + 1])
+    }
+  })
+  return found
 }
 
 export function imageCount(scan: PageScan): number {

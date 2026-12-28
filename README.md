@@ -100,7 +100,8 @@ drawings, which made the file bigger.
 - **Every free Google font.** Any Google font on your pages is downloaded as soon as you add them, about
   2,000 families in all. Before, it was 60.
 - **No silent outlines.** When a paid or custom font is missing, the plugin names it and Export stays off
-  until you add its file or choose outlines for that font.
+  until you add its file or choose outlines for that font. A font that only sits on a space or an empty line
+  is ignored.
 - **Links between pages.** A link to another page of the same export jumps there. Before, it was lost or
   opened Figma's website.
 - **Crisp small pictures.** QR codes, pixel art and other tiny pictures keep sharp edges when shown large.

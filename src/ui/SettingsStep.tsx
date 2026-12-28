@@ -14,7 +14,7 @@ import { PRESETS } from '../lib/presets'
 import { MAX_EDGES, MIN_EDGES, MULTIPLIERS } from '../lib/settingsOptions'
 import { Settings } from '../lib/types'
 import { PLUGIN_VERSION } from './buildInfo'
-import { Button, Field, Footer, Line, LinkButton, Option, Slider } from './parts'
+import { Button, Field, Footer, Line, Option, Slider } from './parts'
 import { Presets } from './Presets'
 
 export type SettingsLine = 'fonts' | 'images' | 'text' | 'details' | 'advanced'
@@ -37,7 +37,6 @@ type Props = {
   fonts: JSX.Element
   /** Null while the pages are still being read */
   images: ImageForecast | null
-  onSeeImages: () => void
   typed: TypedDetails
   suggested: { name: string; author: string }
   fileName: string
@@ -169,7 +168,7 @@ function imageSummary(settings: Settings, images: ImageForecast | null): string 
 
 const QUALITIES: readonly number[] = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]
 
-function ImagesInside({ settings, onChange, images, onSeeImages }: Props): JSX.Element {
+function ImagesInside({ settings, onChange }: Props): JSX.Element {
   const fit = settings.fitToSize
   return (
     <>
@@ -192,13 +191,6 @@ function ImagesInside({ settings, onChange, images, onSeeImages }: Props): JSX.E
       >
         {t('images.scaleSays', { scale: settings.multiplier })}
       </Slider>
-      {images === null || images.total === 0 ? null : (
-        <div>
-          <LinkButton onClick={onSeeImages}>
-            {t('images.seeAll', { count: images.total })}
-          </LinkButton>
-        </div>
-      )}
     </>
   )
 }

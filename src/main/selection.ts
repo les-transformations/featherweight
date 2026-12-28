@@ -1,5 +1,6 @@
 import { aggregateFontUsage, sampleCodePoints } from '../lib/fontInventory'
 import { Rect } from '../lib/clipRect'
+import { isBlank } from '../lib/ignorable'
 import { PixelSize } from '../lib/imageDensity'
 import { transformScale } from '../lib/imageTarget'
 import { PageScan, RawFontSegment } from '../lib/types'
@@ -142,7 +143,7 @@ async function scanNode(root: ExportableNode, isStale: () => boolean): Promise<S
     if (current.visible === false) continue
     scan.inside.add(current.id)
 
-    if (current.type === 'TEXT' && current.characters !== '' && !isOffPage(current, root)) {
+    if (current.type === 'TEXT' && !isBlank(current.characters) && !isOffPage(current, root)) {
       scan.textCount += 1
       collectFonts(current, scan.fontSegments)
       const screened = screenTextNode(current, root)
@@ -169,6 +170,7 @@ const SEGMENT_CODE_POINT_CAP = 512
 function collectFonts(node: TextNode, out: RawFontSegment[]): void {
   try {
     for (const segment of node.getStyledTextSegments(['fontName', 'fontSize'])) {
+      if (isBlank(segment.characters)) continue
       out.push({
         family: segment.fontName.family,
         style: segment.fontName.style,

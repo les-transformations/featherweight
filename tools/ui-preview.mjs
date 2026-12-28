@@ -11,7 +11,8 @@ import { PDFDocument } from 'pdf-lib'
  *
  *   ?pages=41        how many frames the pretend Figma page has (9)
  *   ?selected=2      how many of them are selected (0)
- *   ?fonts=ready     nothing missing. `missing` is one paid font (default), `many` is three
+ *   ?fonts=ready     nothing missing. `missing` is one paid font (default), `many` is three, and `lots` adds
+ *                    thirty free ones
  *   ?wide=1          landscape pages
  *   ?editor=slides   Figma Slides
  *   ?fail=4          page 4 can't be exported
@@ -64,6 +65,13 @@ const NAMES = [
   'Back cover'
 ]
 
+const FREE =
+  `Archivo,Bebas Neue,Bungee Shade,Caveat,EB Garamond,Fraunces,Great Vibes,Hind,IBM Plex Mono,Lato,
+Merriweather,Monoton,Montserrat,Nabla,Noto Sans,Open Sans,Oswald,Pacifico,Playfair Display,Roboto,Rubik,
+Space Grotesk,Poppins,Nunito,Raleway,Karla,Manrope,Lora,Bitter,Cabin`
+    .split(',')
+    .map((name) => name.trim())
+
 /** Plays Figma's part. Runs in the browser, so it can only use what is passed to it */
 function pretendFigma(options, pdfBase64) {
   const pdf = Uint8Array.from(atob(pdfBase64), (char) => char.charCodeAt(0))
@@ -96,7 +104,7 @@ function pretendFigma(options, pdfBase64) {
   const paid =
     fonts === 'ready'
       ? []
-      : fonts === 'many'
+      : fonts === 'many' || fonts === 'lots'
         ? ['Gilroy', 'Nexa', 'Times New Roman']
         : ['Times New Roman']
 
@@ -130,6 +138,9 @@ function pretendFigma(options, pdfBase64) {
         font('Inter', 'Regular', page),
         font('Inter', 'Bold', page),
         ...(page % 2 === 0 ? [font('IBM Plex Sans', 'Regular', page)] : []),
+        ...(fonts === 'lots' && page === 4
+          ? options.free.map((family) => ({ ...font(family, 'Regular', page), charCount: 6 }))
+          : []),
         ...(page === 2
           ? paid.flatMap((family) => [font(family, 'Regular', page), font(family, 'Bold', page)])
           : [])
@@ -378,12 +389,14 @@ async function page(uiScript, query) {
     fit: query.get('fit') === '1',
     pace: Number(query.get('pace') ?? 250),
     names: NAMES,
+    free: FREE,
     settings: SETTINGS
   }
   const sheet = await PDFDocument.create()
   sheet.addPage(options.wide ? [1920, 1080] : [595, 842])
 
-  const inside = `<!doctype html><html><head><meta charset="utf-8"><style>${FIGMA_VARS_DARK}</style></head>
+  // Figma's own page has no doctype either, and browsers draw a few things differently without it
+  const inside = `<html><head><meta charset="utf-8"><style>${FIGMA_VARS_DARK}</style></head>
 <body><div id="create-figma-plugin"></div><script>const __FIGMA_COMMAND__="";const __SHOW_UI_DATA__={};${uiScript}</script></body></html>`
   const quoted = (value) => JSON.stringify(value).replaceAll('</', '<\\/')
 
@@ -399,7 +412,8 @@ async function page(uiScript, query) {
 <p id="note"></p>
 <script>
 (${pretendFigma.toString()})(${quoted(options)}, '${await sheet.saveAsBase64()}')
-document.getElementById('ui').srcdoc = ${quoted(inside)}
+const inside = new Blob([${quoted(inside)}], { type: 'text/html' })
+document.getElementById('ui').src = URL.createObjectURL(inside)
 </script>
 </body></html>`
 }

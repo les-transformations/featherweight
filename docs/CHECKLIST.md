@@ -44,6 +44,8 @@ is the build you mean to ship.
 - [ ] Own values light up no preset, and "Back to Balanced" appears
 - [ ] Fonts: a missing font has a yellow box with "Add font file…", "Choose font folder…" and "Use outlines
       for this font". Export stays off until one of them settles it
+- [ ] The font list has the most used fonts first, each with its pages, and folds everything after the sixth.
+      A font that is only on spaces or empty lines, or only in outlined text, is not in it
 - [ ] Clicking a font shows its styles, each with its own file. "Saved fonts" lists what is stored, and
       "Delete all" asks first
 - [ ] PDF details: file name and title suggest the document's name, or the page's for a single page. Author
@@ -220,8 +222,6 @@ top of `tools/ui-preview.mjs`.
 - [ ] Advanced: "Trim images to the visible part" is on by default. With a document whose fills are cropped,
       the exported PDF carries piece-sized images (`pdfimages -list`), they sit where Figma draws them, and
       the same export with it off is larger
-- [ ] "See all n images" lists every image with its size now and in the PDF, and says "trimmed" for a piece.
-      Clicking a name selects the layers in Figma
 - [ ] The Images line on the last screen counts trimmed images, and any that could not be trimmed
 - [ ] A rotated CROP fill, a FILL at 90°, and a photo with EXIF orientation 6
       all come out in the same place as Figma draws them
