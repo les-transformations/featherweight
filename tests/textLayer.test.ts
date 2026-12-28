@@ -331,8 +331,10 @@ describe('drawTextLayer — several colours in one layer', () => {
     const rg = (hex: string): string =>
       [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255).join(' ')
     expect(colours).toHaveLength(3)
+    // In reading order, although Figma emits the link last
     expect(colours[0]?.startsWith(rg('475569').slice(0, 6))).toBe(true)
-    expect(colours[2]?.startsWith(rg('3B82F6').slice(0, 6))).toBe(true)
+    expect(colours[1]?.startsWith(rg('3B82F6').slice(0, 6))).toBe(true)
+    expect(colours[2]?.startsWith(rg('475569').slice(0, 6))).toBe(true)
   })
 
   it('keeps a link that Figma emits out of reading order', async () => {

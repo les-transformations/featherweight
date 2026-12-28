@@ -78,6 +78,9 @@ drawings, which made the file bigger.
   plugins. The rest of the text box no longer suffers for it.
 - **List numbers.** Numbered lists show the same number as in Figma, also when a list starts at another
   number than 1 or has nested levels like "a." and "i.". Before, those could come out as "1.".
+- **Screen readers.** PDFs keep the hidden labels that tell a screen reader what to read and in which
+  order, links included. Copied text comes out in the right order too. As in Figma's own PDFs, headings
+  are not marked as headings and pictures have no description.
 - **Suraasa's details on every PDF.** Author is "Creatives at Suraasa", content creator is "Suraasa", and
   encoding software is "Featherweight" with its version. The title is the document name, and the
   language is set to English.

@@ -9,6 +9,7 @@ import {
   restoreDetachedText,
   extractText,
   hideTextGlyphs,
+  textInReadingOrder,
   screenTextNode,
   TextCandidate
 } from './text'
@@ -86,6 +87,7 @@ export async function exportFrame(
         )
       : {
           sources: [] as TextRunSource[],
+          leftover: undefined,
           fallbacks: [] as Array<{ nodeId: string; reason: Reason }>
         }
     if (context.isCancelled()) return cancelledFrame(id, node.name)
@@ -103,6 +105,7 @@ export async function exportFrame(
         name: node.name,
         bytes,
         text: text.sources,
+        ...(text.leftover === undefined ? {} : { leftover: text.leftover }),
         stats: {
           imagesProcessed: images.processed,
           imagesCropped: images.cropped,
@@ -155,7 +158,11 @@ async function prepareText(
   original: ExportableNode,
   context: FrameContext,
   planKey?: string
-): Promise<{ sources: TextRunSource[]; fallbacks: Array<{ nodeId: string; reason: Reason }> }> {
+): Promise<{
+  sources: TextRunSource[]
+  leftover: number[]
+  fallbacks: Array<{ nodeId: string; reason: Reason }>
+}> {
   const cloneTexts = collectTextNodes(clone)
   const originalTexts = collectTextNodes(original)
   const originalIds = originalTexts.map((node) => node.id)
@@ -164,9 +171,23 @@ async function prepareText(
     const known = textPlans.get(planKey, originalIds, cloneTexts.length)
     if (known !== undefined) {
       for (const index of known.hidden) hideTextGlyphs(cloneTexts[index])
-      return { sources: [...known.sources], fallbacks: [...known.fallbacks] }
+      return {
+        sources: [...known.sources],
+        leftover: [...known.leftover],
+        fallbacks: [...known.fallbacks]
+      }
     }
   }
+
+  const places = new Map(textInReadingOrder(clone).map((node, place) => [node, place]))
+  const placeOf = (index: number): number => places.get(cloneTexts[index]) ?? cloneTexts.length
+  /** Figma labels every text layer that has something to read */
+  const leftoverWithout = (hidden: readonly number[]): number[] =>
+    cloneTexts
+      .map((_, index) => index)
+      .filter((index) => !hidden.includes(index) && cloneTexts[index].characters.trim() !== '')
+      .map(placeOf)
+      .sort((a, b) => a - b)
 
   const fallbacks: Array<{ nodeId: string; reason: Reason }> = []
   const candidates: Array<{ index: number; candidate: TextCandidate }> = []
@@ -187,19 +208,22 @@ async function prepareText(
       continue
     }
     extracted.source.nodeId = reportId
+    extracted.source.order = placeOf(index)
     candidates.push({ index, candidate: extracted })
   }
 
   if (candidates.length === 0) {
+    const leftover = leftoverWithout([])
     if (planKey !== undefined)
       textPlans.set(planKey, {
         originalIds,
         cloneCount: cloneTexts.length,
         hidden: [],
         sources: [],
+        leftover,
         fallbacks
       })
-    return { sources: [], fallbacks }
+    return { sources: [], leftover, fallbacks }
   }
 
   const verdict = await context.validateText(candidates.map(({ candidate }) => candidate.source))
@@ -214,6 +238,7 @@ async function prepareText(
     sources.push(candidate.source)
     hidden.push(index)
   }
+  const leftover = leftoverWithout(hidden)
 
   if (planKey !== undefined)
     textPlans.set(planKey, {
@@ -221,9 +246,10 @@ async function prepareText(
       cloneCount: cloneTexts.length,
       hidden,
       sources,
+      leftover,
       fallbacks
     })
-  return { sources, fallbacks }
+  return { sources, leftover, fallbacks }
 }
 
 const textPlans = new TextPlanCache()

@@ -150,15 +150,13 @@ export function useExport(
         createdAt: new Date(),
         ownImageSizes: ownImageSizes(),
         drawText: wantsText.current
-          ? async (document, page, index) => {
+          ? async (document, page, index, tags) => {
               const part = collected.find((candidate) => candidate.index === index)
               if (part === undefined || part.text.length === 0)
                 return { drawn: 0, fallbacks: [], substitutions: [] }
               cache ??= new FontCache(document, fonts.current, (font) => loadFontBytes(font))
-              return await drawTextLayer(page, part.text, cache, undefined, {
-                links: wantsLinks.current,
-                glyphFallback: wantsFallback.current
-              })
+              const options = { links: wantsLinks.current, glyphFallback: wantsFallback.current }
+              return await drawTextLayer(page, part.text, cache, undefined, options, tags)
             }
           : undefined
       })

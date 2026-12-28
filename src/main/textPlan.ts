@@ -7,6 +7,7 @@ export type TextPlan = {
   cloneCount: number
   hidden: readonly number[]
   sources: readonly TextRunSource[]
+  leftover: readonly number[]
   fallbacks: ReadonlyArray<{ nodeId: string; reason: Reason }>
 }
 

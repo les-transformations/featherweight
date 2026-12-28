@@ -12,14 +12,20 @@ import {
 } from 'pdf-lib'
 
 import { PLUGIN_VERSION } from './buildInfo'
+import { PageTags, tagsFromFigma, writeTags } from './pdfTags'
 import { DrawResult, DrawSubstitution } from './textLayer'
 
-export type MergePart = { index: number; bytes: Uint8Array }
+export type MergePart = { index: number; bytes: Uint8Array; leftover?: readonly number[] }
 
 export type MergeMeta = {
   title: string
   createdAt: Date
-  drawText?: (document: PDFDocument, page: PDFPage, partIndex: number) => Promise<DrawResult>
+  drawText?: (
+    document: PDFDocument,
+    page: PDFPage,
+    partIndex: number,
+    tags?: PageTags
+  ) => Promise<DrawResult>
   ownImageSizes?: ReadonlySet<string>
 }
 
@@ -65,22 +71,27 @@ export async function mergePdfs(
   let textDrawn = 0
   const textFallbacks: Array<{ nodeId: string; reason: Reason }> = []
   const textSubstitutions: DrawSubstitution[] = []
+  const tagged: Array<{ page: PDFPage; tags: PageTags }> = []
 
   for (const part of ordered) {
     const source = await PDFDocument.load(part.bytes)
     const pages = await out.copyPages(source, source.getPageIndices())
     for (const [index, page] of pages.entries()) {
       out.addPage(page)
+      const tags = tagsFromFigma(source, source.getPage(index), page, part.leftover)
+      if (tags !== null) tagged.push({ page, tags })
       if (meta.drawText === undefined) continue
       if (index > 0) continue
-      const drawn = await meta.drawText(out, page, part.index)
+      const drawn = await meta.drawText(out, page, part.index, tags ?? undefined)
       textDrawn += drawn.drawn
       textFallbacks.push(...drawn.fallbacks)
       textSubstitutions.push(...drawn.substitutions)
     }
   }
 
-  out.setTitle(meta.title)
+  if (tagged.length === out.getPageCount()) writeTags(out, tagged)
+
+  out.setTitle(meta.title, { showInWindowTitleBar: true })
   out.setAuthor(AUTHOR)
   out.setCreator(CREATOR)
   out.setProducer(PRODUCER)

@@ -1,3 +1,4 @@
+import { arrange } from '../lib/readingOrder'
 import { transformScale } from '../lib/imageTarget'
 import { FontRef, Reason, TextRunSource, TextSegment } from '../lib/types'
 import { withTimeout } from '../lib/withTimeout'
@@ -310,6 +311,45 @@ export function collectTextNodes(root: SceneNode): TextNode[] {
 
   visit(root)
   return out
+}
+
+/** The text layers as a person would read them, for screen readers. Layer order is often the other way round */
+export function textInReadingOrder(root: SceneNode): TextNode[] {
+  type Item = {
+    texts: TextNode[]
+    box: { left: number; top: number; right: number; bottom: number }
+  }
+
+  const visit = (node: SceneNode): Item | null => {
+    if (node.visible === false) return null
+    if (node.type === 'TEXT') {
+      const { x, y, width, height } = node.absoluteBoundingBox ?? {
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0
+      }
+      return { texts: [node], box: { left: x, top: y, right: x + width, bottom: y + height } }
+    }
+    if (!('children' in node)) return null
+    const items = node.children.map(visit).filter((item) => item !== null)
+    if (items.length === 0) return null
+    const layout = 'layoutMode' in node ? node.layoutMode : 'NONE'
+    const wraps = 'layoutWrap' in node && node.layoutWrap === 'WRAP'
+    const direction =
+      layout === 'HORIZONTAL' && !wraps ? 'across' : layout === 'VERTICAL' ? 'down' : 'free'
+    return {
+      texts: arrange(items, direction).flatMap((item) => item.texts),
+      box: {
+        left: Math.min(...items.map((item) => item.box.left)),
+        top: Math.min(...items.map((item) => item.box.top)),
+        right: Math.max(...items.map((item) => item.box.right)),
+        bottom: Math.max(...items.map((item) => item.box.bottom))
+      }
+    }
+  }
+
+  return visit(root)?.texts ?? []
 }
 
 export function detachInstances(root: SceneNode): SceneNode {

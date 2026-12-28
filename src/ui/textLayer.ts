@@ -5,11 +5,13 @@ import {
   PDFArray,
   PDFDocument,
   PDFFont,
+  PDFHexString,
   PDFName,
   PDFNumber,
   PDFOperator,
   PDFOperatorNames,
   PDFPage,
+  PDFRef,
   PDFString,
   popGraphicsState,
   pushGraphicsState,
@@ -30,9 +32,9 @@ import { fallbackFontsFor, splitByCoverage } from '../lib/glyphFallback'
 import { isIgnorable } from '../lib/ignorable'
 import { kernAdjustments } from '../lib/kerning'
 import { needsShaping } from '../lib/shaping'
-import { hasRtlListParagraph } from '../lib/listMarker'
+import { hasRtlListParagraph, startsParagraph } from '../lib/listMarker'
 import { inReadingOrder } from '../lib/readingOrder'
-import { LinkSpan, linkSpansForRun } from '../lib/textLinks'
+import { LinkSpan, linkSpansForRun, locateRun } from '../lib/textLinks'
 import { inkOffsets } from '../lib/textMetrics'
 import {
   cutGaps,
@@ -46,6 +48,7 @@ import {
 import { FontRef, Reason, StoredFont, TextRunSource } from '../lib/types'
 import { createProbe, factsOf, FontProbe, pdfLibFontkit } from './fontkitAdapter'
 import { Marker, markersOf } from './listMarkers'
+import { decoration, labelled, PageTags } from './pdfTags'
 
 export type FontBytesLookup = (ref: FontRef) => Promise<Uint8Array | undefined>
 
@@ -145,7 +148,8 @@ export async function drawTextLayer(
   sources: readonly TextRunSource[],
   cache: FontProvider,
   parse: ParseXml = parseXml,
-  options: DrawOptions = { links: true, glyphFallback: true }
+  options: DrawOptions = { links: true, glyphFallback: true },
+  tags?: PageTags
 ): Promise<DrawResult> {
   const result: DrawResult = { drawn: 0, fallbacks: [], substitutions: [] }
   const pageHeight = page.getHeight()
@@ -235,21 +239,26 @@ export async function drawTextLayer(
       result.substitutions.push({ nodeId: source.nodeId, family, chars: [...chars] })
     }
 
+    // Drawn in reading order, so that copied text and screen readers get the words in the right order
     const placed = inReadingOrder(
-      planned.map(({ run, chunks, band }) => ({
-        run,
-        chunks,
-        band,
-        x: run.x,
-        y: run.y,
-        positions: drawRun(page, run, source.offset, pageHeight, chunks)
-      }))
-    )
+      planned.map(({ run, chunks, band }) => ({ run, chunks, band, x: run.x, y: run.y }))
+    ).map((item) => {
+      const mark = tags === undefined ? null : tags.mark()
+      const positions = drawRun(page, item.run, source.offset, pageHeight, item.chunks, mark)
+      return { ...item, mark, positions }
+    })
 
     let linkCursor = 0
     let underlineCursor = 0
-    placed.forEach(({ run, chunks, band, positions }, index) => {
-      if (markerAnchorOf(run) !== undefined) return
+    let textCursor = 0
+    let afterMarker = false
+    placed.forEach(({ run, chunks, band, mark, positions }, index) => {
+      if (markerAnchorOf(run) !== undefined) {
+        tags?.startBlock(source.order)
+        tags?.add('Span', mark, `${run.text} `)
+        afterMarker = true
+        return
+      }
 
       const lines = underlineSpansForRun(
         source.characters,
@@ -266,11 +275,32 @@ export async function drawTextLayer(
         }
       }
 
-      if (!options.links) return
-      const links = linkSpansForRun(source.characters, linkCursor, run.text, source.segments)
+      const links = options.links
+        ? linkSpansForRun(source.characters, linkCursor, run.text, source.segments)
+        : { spans: [], next: linkCursor }
       linkCursor = links.next
-      for (const span of links.spans) {
+      const annotations = links.spans.map((span) =>
         addLink(page, run, source.offset, pageHeight, positions, span)
+      )
+      if (tags === undefined) return
+
+      const located = locateRun(source.characters, textCursor, run.text)
+      const starts = located !== null && startsParagraph(source.characters, located.start)
+      if ((starts && !afterMarker) || index === 0) tags.startBlock(source.order)
+      const from = starts ? located.start : textCursor
+      const text =
+        located === null
+          ? undefined
+          : source.characters.slice(from, located.end).replace(/[\r\n\u2028\u2029]+/g, ' ')
+      if (located !== null) textCursor = located.end
+      afterMarker = false
+
+      const [link] = links.spans
+      const whole = link !== undefined && link.start === 0 && link.end >= run.text.trimEnd().length
+      tags.add(whole ? 'Link' : 'Span', mark, text, whole ? annotations[0] : undefined)
+      if (whole) return
+      for (const annotation of annotations) {
+        if (annotation !== undefined) tags.add('Link', null, undefined, annotation)
       }
     })
     result.drawn += 1
@@ -286,11 +316,11 @@ function addLink(
   pageHeight: number,
   positions: readonly number[],
   span: LinkSpan
-): void {
+): PDFRef | undefined {
   const size = run.fontSize
   const x0 = positions[span.start] ?? positions[0] ?? offset.x + run.x
   const x1 = positions[span.end] ?? positions[positions.length - 1] ?? x0
-  if (x1 <= x0) return
+  if (x1 <= x0) return undefined
   const baseline = pageHeight - snappedBaseline(offset, run)
   const context = page.doc.context
   const annot = context.obj({
@@ -298,9 +328,12 @@ function addLink(
     Subtype: 'Link',
     Rect: [x0, baseline - size * 0.25, x1, baseline + size * 0.9],
     Border: [0, 0, 0],
+    Contents: PDFHexString.fromText(span.url),
     A: { Type: 'Action', S: 'URI', URI: PDFString.of(span.url) }
   })
-  page.node.addAnnot(context.register(annot))
+  const ref = context.register(annot)
+  page.node.addAnnot(ref)
+  return ref
 }
 
 /** The pieces of one underline in page coordinates, gaps cut */
@@ -379,12 +412,14 @@ function drawUnderline(
   const thickness = band.thickness * run.fontSize
   const bottom = pageHeight - snappedBaseline(offset, run) - band.top * run.fontSize - thickness
   page.pushOperators(
-    pushGraphicsState(),
-    ...opacityOperators(page, run),
-    setFillingRgbColor(run.fill.r, run.fill.g, run.fill.b),
-    ...bars.map(({ from, to }) => rectangle(from, bottom, to - from, thickness)),
-    fill(),
-    popGraphicsState()
+    ...decoration([
+      pushGraphicsState(),
+      ...opacityOperators(page, run),
+      setFillingRgbColor(run.fill.r, run.fill.g, run.fill.b),
+      ...bars.map(({ from, to }) => rectangle(from, bottom, to - from, thickness)),
+      fill(),
+      popGraphicsState()
+    ])
   )
 }
 
@@ -472,7 +507,8 @@ function drawRun(
   run: SvgRun,
   offset: { x: number; y: number },
   pageHeight: number,
-  chunks: readonly DrawChunk[]
+  chunks: readonly DrawChunk[],
+  mark: number | null
 ): number[] {
   const startX = offset.x + run.x
   const y = pageHeight - snappedBaseline(offset, run)
@@ -528,7 +564,7 @@ function drawRun(
   positions[run.text.length] = x
 
   ops.push(popGraphicsState())
-  page.pushOperators(...ops)
+  page.pushOperators(...labelled(mark, ops))
   return positions
 }
 

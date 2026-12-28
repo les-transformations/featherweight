@@ -9,6 +9,7 @@ const plan = () => ({
   cloneCount: 2,
   hidden: [0, 1],
   sources: [],
+  leftover: [],
   fallbacks: []
 })
 

@@ -99,6 +99,8 @@ export type TextRunSource = {
   nodeId: string
   characters: string
   svg: string
+  /** Place in the reading order of the page */
+  order?: number
   /** The same layer with its text as shapes, only for numbered lists */
   outline?: string
   offset: { x: number; y: number }
@@ -252,6 +254,8 @@ export type PdfPart = {
   name: string
   bytes: Uint8Array
   text: TextRunSource[]
+  /** Places in the reading order of the text that stays in Figma's page. Unknown when no text was looked at */
+  leftover?: number[]
   stats: PartStats
 }
 
