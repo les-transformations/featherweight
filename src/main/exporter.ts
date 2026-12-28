@@ -20,6 +20,7 @@ import {
   extractText,
   forgetSamples,
   hideTextGlyphs,
+  isOffPage,
   pageLinksOf,
   textInReadingOrder,
   screenTextNode,
@@ -212,10 +213,17 @@ async function prepareText(
 
   const fallbacks: Array<{ nodeId: string; reason: Reason }> = []
   const candidates: Array<{ index: number; candidate: TextCandidate }> = []
+  const hidden: number[] = []
 
   for (let index = 0; index < cloneTexts.length; index += 1) {
     const node = cloneTexts[index]
     const reportId = originalTexts[index]?.id ?? node.id
+
+    if (isOffPage(node, clone)) {
+      hideTextGlyphs(node)
+      hidden.push(index)
+      continue
+    }
 
     const screened = screenTextNode(node, clone)
     if (!screened.ok) {
@@ -240,12 +248,12 @@ async function prepareText(
   }
 
   if (candidates.length === 0) {
-    const leftover = leftoverWithout([])
+    const leftover = leftoverWithout(hidden)
     if (planKey !== undefined)
       textPlans.set(planKey, {
         originalIds,
         cloneCount: cloneTexts.length,
-        hidden: [],
+        hidden,
         sources: [],
         leftover,
         fallbacks
@@ -259,7 +267,6 @@ async function prepareText(
 
   const approved = new Set(verdict.eligible)
   const sources: TextRunSource[] = []
-  const hidden: number[] = []
   for (const { index, candidate } of candidates) {
     if (!approved.has(candidate.source.nodeId)) continue
     hideTextGlyphs(candidate.node)

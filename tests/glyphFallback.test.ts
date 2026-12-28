@@ -25,6 +25,7 @@ describe('glyphFallback', () => {
     expect(fallbackCouldHave(points('→✓₹'))).toBe(true)
     expect(fallbackCouldHave(points('→🎓'))).toBe(false)
     expect(fallbackCouldHave(points('शिक्षक'))).toBe(false)
+    expect(fallbackCouldHave(points('฿'))).toBe(true)
   })
 
   it('falls back to Inter, then Pretendard, then Pretendard JP, in the same weight or Regular', () => {

@@ -1,11 +1,12 @@
 import { guessWeight } from './fontInventory'
-import { TextRunSource } from './types'
+import { TextRunSource, TextSegment } from './types'
 
 export function styleForRun(
   source: TextRunSource,
   weight: number,
   italic: boolean,
-  family = ''
+  family = '',
+  text = ''
 ): { family: string; style: string; features: Record<string, boolean> } {
   const wanted = normalizeFamily(family)
   const sameFamily =
@@ -17,18 +18,27 @@ export function styleForRun(
   const sameItalic = pool.filter((segment) => isItalicStyle(segment.fontName.style) === italic)
   const candidates = sameItalic.length > 0 ? sameItalic : pool
 
-  let chosen = candidates[0]
-  let closest = Number.POSITIVE_INFINITY
-  for (const segment of candidates) {
-    const distance = Math.abs(weightOfStyle(segment.fontName.style) - weight)
-    if (distance < closest) {
-      closest = distance
-      chosen = segment
-    }
-  }
+  const distanceOf = (segment: TextSegment): number =>
+    Math.abs(weightOfStyle(segment.fontName.style) - weight)
+  const closest = Math.min(...candidates.map(distanceOf))
+  const equal = candidates.filter((segment) => distanceOf(segment) === closest)
+  // Small caps next to plain text have the same font, so only the letters tell which is which
+  const wantedText = text.trim().toLowerCase()
+  const chosen =
+    equal.find(({ start, end }) =>
+      source.characters.slice(start, end).toLowerCase().includes(wantedText)
+    ) ?? equal[0]
   return chosen === undefined
     ? { family: '', style: '', features: {} }
     : { family: chosen.fontName.family, style: chosen.fontName.style, features: chosen.features }
+}
+
+/** Tells settings such as small caps or old-style figures apart, whatever their order */
+export function featureKey(features: Readonly<Record<string, boolean>>): string {
+  return Object.entries(features)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([tag, on]) => `${tag}${on ? '+' : '-'}`)
+    .join(',')
 }
 
 function normalizeFamily(value: string): string {

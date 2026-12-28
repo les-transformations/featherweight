@@ -21,12 +21,15 @@ export function probeOf(name: string): FontProbe {
       const chars = [...text]
       return {
         glyphs: chars.map((char) => ({
+          id: char.codePointAt(0) ?? 0,
+          codePoints: [char.codePointAt(0) ?? 0],
+          advanceWidth: 500,
           bbox: { minX: 0, maxX: 500 },
           path: {
             commands: (letters[char] ?? []).map(([command, ...args]) => ({ command, args }))
           }
         })),
-        positions: chars.map(() => ({ xAdvance: 500, xOffset: 0 }))
+        positions: chars.map(() => ({ xAdvance: 500, xOffset: 0, yOffset: 0 }))
       }
     }
   } as unknown as FontProbe

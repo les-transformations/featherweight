@@ -215,7 +215,9 @@ describe('drawTextLayer: list markers', () => {
     expect(result.fallbacks).toEqual([])
     const text = (group: string): string =>
       [...group.matchAll(/<([0-9A-Fa-f]+)>/g)].map(([, hex]) => hex).join('')
-    expect(groups.map(text)).toEqual(['372E', '49']) // "7." and "I"
+    expect(groups.map(text)).toEqual(['0037002E', '0049']) // "7." and "I"
+    // Figma leaves the letter spacing of the text (-0.02 em here) out of the number
+    expect(groups.map((group) => group.includes(' Tc'))).toEqual([false, true])
   })
 
   it('a list whose numbers can not be read stays outlined as a whole', async () => {
@@ -237,8 +239,8 @@ describe('drawTextLayer: list markers', () => {
     } as unknown as FontProbe
     const spare = {
       layout: () => ({
-        glyphs: [{ bbox: { minX: 100, maxX: 400 } }],
-        positions: [{ xAdvance: 500, xOffset: 0 }]
+        glyphs: [{ id: 7, codePoints: [0x2022], bbox: { minX: 100, maxX: 400 } }],
+        positions: [{ xAdvance: 500, xOffset: 0, yOffset: 0 }]
       }),
       unitsPerEm: 1000
     } as unknown as FontProbe

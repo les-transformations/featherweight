@@ -31,8 +31,9 @@ export async function markersOf(
     const probe = await probeOf(run)
     if (probe === undefined) return null
     const format = formatAt(plan.level)
-    const index = readIndex(contours, run, format, letterShapeOf(probe))
-    if (index === null || (plan.continues && index !== (above ?? 0) + 1)) return null
+    const next: number | null = plan.continues ? (above ?? 0) + 1 : null
+    const index = readIndex(contours, run, format, letterShapeOf(probe), next)
+    if (index === null || (next !== null && index !== next)) return null
     above = index
     out.push({ ...plan, text: `${formatIndex(format, index)}.` })
   }

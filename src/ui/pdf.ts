@@ -15,7 +15,9 @@ import {
 } from 'pdf-lib'
 
 import { PLUGIN_VERSION } from './buildInfo'
+import { packStreams } from './packedStreams'
 import { PageTags, tagsFromFigma, writeTags } from './pdfTags'
+import { shareRepeatedStreams } from './sharedStreams'
 import { DrawResult, DrawSubstitution, PageJump } from './textLayer'
 
 export type MergePart = {
@@ -113,7 +115,12 @@ export async function mergePdfs(
   out.setCreationDate(meta.createdAt)
   out.setModificationDate(meta.createdAt)
 
+  // Counted as placed on the pages: the size check compares this with the pictures that went in
+  const { count } = measureImages(out, meta.ownImageSizes)
+  packStreams(out)
+  shareRepeatedStreams(out)
   const contents = measurePdf(out, meta.ownImageSizes)
+  contents.images.count = count
 
   return {
     bytes: await out.save({ useObjectStreams: true }),

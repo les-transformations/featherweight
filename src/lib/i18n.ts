@@ -376,13 +376,14 @@ const MESSAGES = {
   'reject.parentEffects': 'Parent layer has a blur or a shadow without a fill',
   'reject.clipped': 'Text cut off by its frame',
   'reject.cutShort': 'Text cut short with “…”',
-  'reject.script': 'Arabic, Hindi and other scripts whose letters join or change shape',
   'reject.outlineChosen': 'You chose outlines for {family}',
   'reject.failed': 'Text that could not be turned into real text',
   'font.looksDifferent':
     'The font file for {family} {style} does not draw the letters the way Figma does',
   'reject.superscript': 'Superscript or subscript is not supported',
   'reject.list': 'Lists in right-to-left scripts keep their outlines',
+  'reject.shapeDiffers':
+    'Joined letters that would look different from Figma with the font file available',
   'reject.listNumber': 'List numbers that could not be read from Figma',
   'reject.paragraphType': 'List or paragraph type that Figma does not report to plugins',
   'reject.noBounds': 'Text bounds could not be determined',

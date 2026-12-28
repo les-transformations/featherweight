@@ -77,7 +77,18 @@ drawings, which made the file bigger.
 - **Unusual paragraph types.** Pasted text can contain a paragraph type that Figma does not share with
   plugins. The rest of the text box no longer suffers for it.
 - **List numbers.** Numbered lists show the same number as in Figma, also when a list starts at another
-  number than 1 or has nested levels like "a." and "i.". Before, those could come out as "1.".
+  number than 1 or has nested levels like "a." and "i.". Before, those could come out as "1.". The
+  numbers are spaced as in Figma, so 9, 10 and 11 line up.
+- **Arabic, Hebrew, Urdu, Hindi, Bengali, Tamil, Telugu and Thai.** These export as real text, with
+  letters joined and marks placed as in Figma. Every text box is compared with Figma's own shapes first,
+  and stays a drawing if it would look different. Copied Arabic, Urdu and Hebrew keep every letter and
+  mark in its place, which PDFs often get wrong.
+- **Repeated pictures are stored once.** A logo or background that is on every page no longer adds to the
+  file size each time.
+- **Small gradients.** Angular and diamond gradients are compressed, which Figma doesn't do. A single one
+  can be more than a megabyte in Figma's own PDFs.
+- **Letters that depend on their neighbours.** The colon in 9:30, the x in 10x20, joined letters such as
+  "fi" and small caps look the same as in Figma, and you can still search for them and copy them.
 - **Screen readers.** PDFs keep the hidden labels that tell a screen reader what to read and in which
   order, links included. Copied text comes out in the right order too. As in Figma's own PDFs, headings
   are not marked as headings and pictures have no description.
@@ -99,6 +110,8 @@ drawings, which made the file bigger.
 ## Fonts
 
 **Free Google fonts** are downloaded for you, along with Inter and Pretendard. There is nothing to set up.
+Text in Arabic, Urdu, Hebrew, Hindi, Bengali, Tamil, Telugu and Thai becomes real text too, when the font
+has those letters.
 
 **Any other font**, such as Times New Roman, needs its file once. Figma doesn't give font files to plugins.
 Until the plugin has it, Export stays off. In the **Fonts** tab you can:
@@ -127,7 +140,8 @@ lists it all, and clicking a line selects the text in Figma.
 - Superscript and subscript
 - Text in a mask, with a blend mode, inside a see-through layer, or cut off by its frame
 - Text cut short with "…"
-- Arabic, Hebrew, Hindi, Tamil, Thai and other scripts whose letters join or change shape
+- Joined scripts not named above, such as Gujarati, Kannada, Malayalam and Punjabi
+- Lists and underlined text in right-to-left scripts
 - Emoji, and fonts whose letters have several colours
 - Text in a font you chose outlines for
 - Numbered lists whose numbers the plugin can't read for certain
@@ -171,7 +185,8 @@ designed and built the plugin this version is based on. Thank you for making it 
 - Licence: [MIT](LICENSE), copyright 2026 coffeequickly. Suraasa's changes use the same licence.
 
 Built with [pdf-lib](https://github.com/Hopding/pdf-lib),
-[fontkit](https://github.com/foliojs/fontkit) and
+[fontkit](https://github.com/foliojs/fontkit),
+[bidi-js](https://github.com/lojjic/bidi-js) and
 [create-figma-plugin](https://github.com/yuanqing/create-figma-plugin), all MIT.
 
 The automatic fonts are all free to use and embed, nearly all of them under the SIL Open Font License 1.1.

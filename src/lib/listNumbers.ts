@@ -1,3 +1,5 @@
+import { sameShape } from './sameShape'
+
 /**
  * Reads list numbers from the outlines Figma draws.
  *
@@ -12,8 +14,14 @@ export type Point = readonly [number, number]
 export type Contour = readonly Point[]
 type Bounds = { left: number; top: number; right: number; bottom: number }
 
-/** Outline of one letter in em units, y pointing down, baseline at 0. Null when the font lacks it */
+/** Outline of a letter or a short label in em units, y pointing down, baseline at 0. Null when the font lacks it */
 export type LetterShape = (letter: string) => readonly Contour[] | null
+
+/**
+ * Figma sets list numbers in figures of equal width where the font has them, so "11." is as wide as "12."
+ * It leaves out the letter spacing of the text (measured on lists in Inter and DM Sans, 2026-12-28).
+ */
+export const NUMBER_FEATURES: Readonly<Record<string, boolean>> = { tnum: true }
 
 export type NumberFormat = 'decimal' | 'letters' | 'roman'
 
@@ -214,6 +222,10 @@ function likeness(a: Picture, b: Picture): number {
 // The same letter scored 0.93 and up in Inter and Roboto, the next best one at least 0.12 less
 const LIKENESS_MIN = 0.85
 const LIKENESS_LEAD = 0.1
+// Some letters differ by little more than a stem, such as the round "a" and the "o" of Poppins. When the
+// file is the very version Figma uses, the same letter is nearly perfect and a smaller lead is enough
+const LIKENESS_SURE = 0.97
+const LIKENESS_LEAD_SURE = 0.04
 
 const known = new WeakMap<LetterShape, Map<string, Picture | null>>()
 
@@ -243,7 +255,8 @@ function readLetter(
   }
   const [first, second] = out.sort((a, b) => b.score - a.score)
   if (first === undefined || first.score < LIKENESS_MIN) return null
-  return second !== undefined && first.score - second.score < LIKENESS_LEAD ? null : first.letter
+  const lead = first.score >= LIKENESS_SURE ? LIKENESS_LEAD_SURE : LIKENESS_LEAD
+  return second !== undefined && first.score - second.score < lead ? null : first.letter
 }
 
 /** Puts the shapes of one letter together, such as the dot and stem of an "i" or the strokes of a "k" */
@@ -264,12 +277,57 @@ function lettersOf(contours: readonly Contour[]): Contour[][] {
   return out.map((letter) => letter.contours)
 }
 
-/** The number in front of a line whose text starts at x on baseline y, such as 12 for "12." */
+/** A label is compared at this size, which makes the tolerance of the comparison a twentieth of an em */
+const COMPARE_SIZE = 16
+/** Labels tried for the first item of a list */
+const FIRST_ITEMS = 999
+
+/**
+ * Finds the label as a whole, for letters that touch or look alike in this font: an "f" that reaches over
+ * the full stop, or a round "a" that looks like an "o". After another item only the next number can follow. Otherwise one label has to fit.
+ */
+function findLabel(
+  drawn: readonly Contour[],
+  format: NumberFormat,
+  shape: LetterShape,
+  expected: number | null
+): number | null {
+  const own = boundsOf(drawn)
+  const place = (contours: readonly Contour[], box: Bounds): Contour[] =>
+    contours.map((contour) =>
+      contour.map(([x, y]): Point => [
+        (x - box.right) * COMPARE_SIZE,
+        (y - box.bottom) * COMPARE_SIZE
+      ])
+    )
+  const fits = (index: number): boolean => {
+    const contours = shape(`${formatIndex(format, index)}.`)
+    if (contours === null || contours.length === 0) return false
+    const box = boundsOf(contours)
+    if (Math.abs(box.right - box.left - (own.right - own.left)) > 0.1) return false
+    return sameShape(place(drawn, own), place(contours, box))
+  }
+  if (expected !== null) return expected <= LARGEST && fits(expected) ? expected : null
+
+  let found: number | null = null
+  for (let index = 1; index <= FIRST_ITEMS; index += 1) {
+    if (!fits(index)) continue
+    if (found !== null) return null
+    found = index
+  }
+  return found
+}
+
+/**
+ * The number in front of a line whose text starts at x on baseline y, such as 12 for "12."
+ * `expected` is the only number that can follow the item above, if there is one.
+ */
 export function readIndex(
   contours: readonly Contour[],
   line: { x: number; y: number; fontSize: number },
   format: NumberFormat,
-  shape: LetterShape
+  shape: LetterShape,
+  expected: number | null = null
 ): number | null {
   const size = line.fontSize
   if (!(size > 0)) return null
@@ -281,11 +339,15 @@ export function readIndex(
     drawn.push(contour.map(([x, y]): Point => [(x - line.x) / size, (y - line.y) / size]))
   }
 
+  const whole = (): number | null => findLabel(drawn, format, shape, expected)
   const letters = lettersOf(drawn)
   const stop = letters.pop()
-  if (stop === undefined || letters.length === 0 || letters.length > LONGEST) return null
+  if (stop === undefined || letters.length > LONGEST) return null
+  // The arm of an "f" can reach over the full stop
+  if (letters.length === 0) return whole()
   const dot = boundsOf(stop)
-  if (dot.right - dot.left > 0.3 || dot.bottom - dot.top > 0.3 || dot.top < -0.35) return null
+  // The full stop can touch the letter before it
+  if (dot.right - dot.left > 0.3 || dot.bottom - dot.top > 0.3 || dot.top < -0.35) return whole()
   const ownStop = shape('.')
   if (ownStop === null || ownStop.length === 0) return null
   // Figma draws on whole pixels, a little off the baseline the SVG names. The full stop shows how much
@@ -295,8 +357,8 @@ export function readIndex(
   for (const letter of letters) {
     const level = letter.map((contour) => contour.map(([x, y]): Point => [x, y - offset]))
     const read = readLetter(level, ALPHABET[format], shape)
-    if (read === null) return null
+    if (read === null) return whole()
     label += read
   }
-  return indexOf(format, label)
+  return indexOf(format, label) ?? whole()
 }

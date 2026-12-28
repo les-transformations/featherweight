@@ -23,14 +23,15 @@ import {
   setTextMatrix
 } from 'pdf-lib'
 
+import { hasRtl } from '../lib/bidi'
 import { catalogEntry } from '../lib/fontCatalog'
 import { embeddingForbidden } from '../lib/fontFile'
 import { matchFont } from '../lib/fontMatch'
-import { styleForRun } from '../lib/runStyle'
+import { featureKey, styleForRun } from '../lib/runStyle'
 import { codePointsOf, parseSvgText, ParseXml, SvgRun } from '../lib/svgText'
 import { fallbackFontsFor, splitByCoverage } from '../lib/glyphFallback'
 import { isIgnorable } from '../lib/ignorable'
-import { kernAdjustments } from '../lib/kerning'
+import { NUMBER_FEATURES } from '../lib/listNumbers'
 import { needsShaping } from '../lib/shaping'
 import { hasRtlListParagraph, startsParagraph } from '../lib/listMarker'
 import { inReadingOrder } from '../lib/readingOrder'
@@ -47,8 +48,22 @@ import {
 } from '../lib/underline'
 import { FontRef, PageTarget, Reason, StoredFont, TextRunSource } from '../lib/types'
 import { createProbe, factsOf, FontProbe, pdfLibFontkit } from './fontkitAdapter'
+import { encodeGlyph } from './glyphCodes'
+import { layoutLetters, lettersPerGlyph } from './letterLayout'
 import { Marker, markersOf } from './listMarkers'
 import { decoration, labelled, PageTags } from './pdfTags'
+import {
+  endReadAs,
+  isShaped,
+  layoutPiece,
+  placeLetters,
+  ShapedPiece,
+  shapedPieces,
+  showGlyphs,
+  splitPiece,
+  startReadAs,
+  textRise
+} from './shapedText'
 
 export type FontBytesLookup = (ref: FontRef) => Promise<Uint8Array | undefined>
 
@@ -178,7 +193,7 @@ export async function drawTextLayer(
     let reason: Reason | null = null
 
     for (const run of runs) {
-      const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily)
+      const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily, run.text)
       const resolved = await cache.get(style.family, style.style, style.features)
       if (!resolved.ok) {
         reason = resolved.reason
@@ -187,6 +202,32 @@ export async function drawTextLayer(
 
       const band = underlineBand(resolved.probe, style.family)
       const missing = resolved.covers(codePointsOf([run]))
+      if (missing.length === 0 && markerAnchorOf(run)?.edge === 'right') {
+        const number = {
+          text: run.text,
+          start: 0,
+          font: resolved.font,
+          probe: resolved.probe,
+          features: { ...style.features, ...NUMBER_FEATURES },
+          shaped: { text: run.text, places: [...run.text].map((_, at) => at), rtl: false }
+        }
+        const plain = { ...run, letterSpacing: 0 }
+        planned.push({ run: penPlaced(plain, [number]), chunks: [number], band })
+        continue
+      }
+      const pieces = isShaped(run.text) ? shapedPieces(source.characters, run.text) : null
+      if (missing.length === 0 && pieces !== null) {
+        const chunks = pieces.map((piece) => ({
+          text: piece.text,
+          start: 0,
+          font: resolved.font,
+          probe: resolved.probe,
+          features: style.features,
+          shaped: piece
+        }))
+        planned.push({ run, chunks, band })
+        continue
+      }
       if (missing.length === 0) {
         const solo = [
           {
@@ -222,6 +263,20 @@ export async function drawTextLayer(
       substituted.set(fallback.family, chars)
 
       const missingSet = new Set(missing)
+      if (pieces !== null) {
+        const chunks = pieces.flatMap((whole) =>
+          splitPiece(whole, missingSet).map(({ piece, fallback: other }) => ({
+            text: piece.text,
+            start: 0,
+            font: other ? fallback.font : resolved.font,
+            probe: other ? fallback.probe : resolved.probe,
+            features: other ? {} : style.features,
+            shaped: piece
+          }))
+        )
+        planned.push({ run, chunks, band })
+        continue
+      }
       let at = 0
       const chunks = splitByCoverage(run.text, missingSet).map((chunk) => {
         const start = at
@@ -250,15 +305,15 @@ export async function drawTextLayer(
       planned.map(({ run, chunks, band }) => ({ run, chunks, band, x: run.x, y: run.y }))
     ).map((item) => {
       const mark = tags === undefined ? null : tags.mark()
-      const positions = drawRun(page, item.run, source.offset, pageHeight, item.chunks, mark)
-      return { ...item, mark, positions }
+      const letters = drawRun(page, item.run, source.offset, pageHeight, item.chunks, mark)
+      return { ...item, mark, ...letters }
     })
 
     let linkCursor = 0
     let underlineCursor = 0
     let textCursor = 0
     let afterMarker = false
-    placed.forEach(({ run, chunks, band, mark, positions }, index) => {
+    placed.forEach(({ run, chunks, band, mark, positions, cells }, index) => {
       if (markerAnchorOf(run) !== undefined) {
         tags?.startBlock(source.order)
         tags?.add('Span', mark, `${run.text} `)
@@ -290,7 +345,7 @@ export async function drawTextLayer(
       )
       const annotations = spans.map((span) => {
         const target = span.node === true ? options.pageLinks?.[span.url] : undefined
-        const link = addLink(page, run, source.offset, pageHeight, positions, span, target)
+        const link = addLink(page, run, source.offset, pageHeight, positions, cells, span, target)
         if (link !== undefined && target !== undefined) jumps.push({ annotation: link, target })
         return link
       })
@@ -309,7 +364,9 @@ export async function drawTextLayer(
 
       const [link] = spans
       const whole = link !== undefined && link.start === 0 && link.end >= run.text.trimEnd().length
-      tags.add(whole ? 'Link' : 'Span', mark, text, whole ? annotations[0] : undefined)
+      // Readers turn a right-to-left line around, and some then can't match it with a copy of its text
+      const copy = hasRtl(run.text) ? undefined : text
+      tags.add(whole ? 'Link' : 'Span', mark, copy, whole ? annotations[0] : undefined)
       if (whole) return
       for (const annotation of annotations) {
         if (annotation !== undefined) tags.add('Link', null, undefined, annotation)
@@ -327,12 +384,21 @@ function addLink(
   offset: { x: number; y: number },
   pageHeight: number,
   positions: readonly number[],
+  cells: readonly Interval[],
   span: LinkSpan,
   target?: PageTarget
 ): PDFRef | undefined {
   const size = run.fontSize
-  const x0 = positions[span.start] ?? positions[0] ?? offset.x + run.x
-  const x1 = positions[span.end] ?? positions[positions.length - 1] ?? x0
+  // Right-to-left letters are not in the order of the page: take everything the link covers
+  const covered = cells.slice(span.start, span.end)
+  const x0 =
+    covered.length > 0
+      ? Math.min(...covered.map(({ from }) => from))
+      : (positions[span.start] ?? positions[0] ?? offset.x + run.x)
+  const x1 =
+    covered.length > 0
+      ? Math.max(...covered.map(({ to }) => to))
+      : (positions[span.end] ?? positions[positions.length - 1] ?? x0)
   if (x1 <= x0) return undefined
   const baseline = pageHeight - snappedBaseline(offset, run)
   const context = page.doc.context
@@ -395,22 +461,28 @@ function inkCrossings(
   for (const chunk of chunks) {
     const plan = planChunk(chunk, run.fontSize)
     const upem = chunk.probe.unitsPerEm
-    let pen = positions[unit]
-    let at = unit
+    const steps =
+      plan.letters === null
+        ? null
+        : stepsThrough(chunk, plan, plan.letters, run.gaps ?? [], run.letterSpacing)
+    let pen = chunk.left ?? positions[unit]
     plan.layout.glyphs.forEach((glyph, index) => {
-      if (plan.kerned) {
-        pen = positions[at]
-        at += plan.chars[index].length
-      }
+      pen += steps?.[index].before ?? 0
+      const { xAdvance, xOffset } = plan.layout.positions[index]
       const ink = inkInBand(
         glyph.path.commands,
         -(band.top + band.thickness) * upem,
         -band.top * upem
       )
       if (ink !== null) {
-        crossings.push({ from: pen + ink.from * plan.scale, to: pen + ink.to * plan.scale })
+        crossings.push({
+          from: pen + (ink.from + xOffset) * plan.scale,
+          to: pen + (ink.to + xOffset) * plan.scale
+        })
       }
-      if (!plan.kerned) pen += glyph.advanceWidth * plan.scale + run.letterSpacing
+      if (steps !== null) pen += steps[index].advance
+      else if (chunk.shaped !== undefined) pen += xAdvance * plan.scale
+      else pen += glyph.advanceWidth * plan.scale + run.letterSpacing
     })
     unit += chunk.text.length
   }
@@ -460,35 +532,61 @@ type DrawChunk = {
   font: PDFFont
   probe: FontProbe
   features: Readonly<Record<string, boolean>>
+  /** Set for joined scripts and right-to-left text, where glyphs don't match letters one to one */
+  shaped?: ShapedPiece
+  /** Where the piece starts on the page, known once it is drawn */
+  left?: number
 }
 
 type ChunkPlan = {
   chars: string[]
   layout: ReturnType<FontProbe['layout']>
-  kerned: boolean
-  adjustments: number[]
+  /** The letters each glyph stands for. Null when the font doesn't say, and for joined scripts */
+  letters: string[][] | null
   scale: number
 }
 
 function planChunk(chunk: DrawChunk, size: number): ChunkPlan {
   const chars = [...chunk.text]
-  const layout = chunk.probe.layout(chunk.text, { ...chunk.features })
-  const kerned = !needsShaping(chunk.text) && layout.glyphs.length === chars.length
-  const adjustments = kerned
-    ? kernAdjustments(
-        layout.glyphs.map((glyph) => glyph.advanceWidth),
-        layout.positions.map((position) => position.xAdvance),
-        chunk.probe.unitsPerEm
-      )
-    : []
-  return { chars, layout, kerned, adjustments, scale: size / chunk.probe.unitsPerEm }
+  const scale = size / chunk.probe.unitsPerEm
+  if (chunk.shaped !== undefined) {
+    const layout = layoutPiece(chunk.probe, chunk.shaped, chunk.features)
+    return { chars, layout, letters: null, scale }
+  }
+  const layout = layoutLetters(chunk.probe, chunk.text, chunk.features)
+  return { chars, layout, letters: lettersPerGlyph(layout, chars), scale }
 }
 
-function featureKey(features: Readonly<Record<string, boolean>>): string {
-  return Object.entries(features)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([tag, on]) => `${tag}${on ? '+' : '-'}`)
-    .join(',')
+type Step = {
+  /** Room for letter spacing that Figma adds for characters without a shape, in points */
+  before: number
+  /** From the start of the glyph to the start of the next one, in points */
+  advance: number
+}
+
+/** How far each glyph of a chunk moves the pen */
+function stepsThrough(
+  chunk: DrawChunk,
+  plan: ChunkPlan,
+  letters: readonly string[][],
+  gaps: readonly number[],
+  spacing: number
+): Step[] {
+  let point = chunk.start
+  return letters.map((group, index) => {
+    let hidden = 0
+    for (let own = 0; own < group.length; own += 1) hidden += gaps[point + own] ?? 0
+    point += group.length
+    const last = index === letters.length - 1
+    const advance = last
+      ? plan.layout.glyphs[index].advanceWidth
+      : plan.layout.positions[index].xAdvance
+    // A dot that belongs to the letter before it gets no spacing of its own
+    return {
+      before: spacing * hidden,
+      advance: advance * plan.scale + (group.length > 0 ? spacing : 0)
+    }
+  })
 }
 
 const fontKeys = new WeakMap<PDFPage, Map<PDFFont, PDFName>>()
@@ -526,7 +624,7 @@ function drawRun(
   pageHeight: number,
   chunks: readonly DrawChunk[],
   mark: number | null
-): number[] {
+): { positions: number[]; cells: Interval[] } {
   const startX = offset.x + run.x
   const y = pageHeight - snappedBaseline(offset, run)
   const size = run.fontSize
@@ -534,34 +632,53 @@ function drawRun(
   const gaps = run.gaps ?? []
   const totalPoints = [...run.text].length
   const positions = new Array<number>(run.text.length + 1).fill(startX)
+  const cells: Interval[] = []
 
   const ops: PDFOperator[] = [pushGraphicsState(), ...opacityOperators(page, run)]
-  if (spacing !== 0) ops.push(setCharacterSpacing(spacing))
   ops.push(setFillingRgbColor(run.fill.r, run.fill.g, run.fill.b))
 
   let x = startX
   let unit = 0
   for (const chunk of chunks) {
     const plan = planChunk(chunk, size)
+    // Joined letters have no room between them, and their marks would drift
+    const joined = chunk.shaped !== undefined && needsShaping(chunk.text)
+    if (spacing !== 0) ops.push(setCharacterSpacing(joined ? 0 : spacing))
+    if (chunk.shaped !== undefined) {
+      ops.push(
+        beginText(),
+        setFontAndSize(fontKeyFor(page, chunk.font), size),
+        setTextMatrix(1, 0, 0, 1, x, y),
+        ...showGlyphs(page, chunk.font, plan.layout, chunk.shaped, chunk.probe.unitsPerEm, size),
+        endText()
+      )
+      const width =
+        plan.scale * plan.layout.positions.reduce((sum, { xAdvance }) => sum + xAdvance, 0)
+      placeLetters(cells, chunk.shaped, x, width)
+      chunk.left = x
+      x += width
+      continue
+    }
     ops.push(
       beginText(),
       setFontAndSize(fontKeyFor(page, chunk.font), size),
       setTextMatrix(1, 0, 0, 1, x, y),
-      showKerned(page, chunk, plan, gaps, spacing, size),
+      ...showLetters(page, chunk, plan, gaps, spacing, size),
       endText()
     )
 
-    if (plan.kerned) {
-      const last = plan.chars.length - 1
-      plan.chars.forEach((char, index) => {
-        x += spacing * (gaps[chunk.start + index] ?? 0)
-        for (let u = 0; u < char.length; u += 1) positions[unit + u] = x
-        unit += char.length
-        const advance =
-          index < last
-            ? plan.layout.positions[index].xAdvance
-            : plan.layout.glyphs[index].advanceWidth
-        x += advance * plan.scale + spacing
+    chunk.left = x
+    if (plan.letters !== null) {
+      const steps = stepsThrough(chunk, plan, plan.letters, gaps, spacing)
+      plan.letters.forEach((letters, index) => {
+        const { before, advance } = steps[index]
+        x += before
+        letters.forEach((char, place) => {
+          const at = x + (advance * place) / letters.length
+          for (let u = 0; u < char.length; u += 1) positions[unit + u] = at
+          unit += char.length
+        })
+        x += advance
       })
     } else {
       let hidden = 0
@@ -579,40 +696,79 @@ function drawRun(
     if (chunk.start + plan.chars.length === totalPoints) x += spacing * (gaps[totalPoints] ?? 0)
   }
   positions[run.text.length] = x
+  cells.forEach(({ from }, index) => {
+    positions[index] = from
+  })
 
   ops.push(popGraphicsState())
   page.pushOperators(...labelled(mark, ops))
-  return positions
+  return { positions, cells }
 }
 
-function showKerned(
+/** Shows the glyphs of a line where Figma puts them: with kerning, and marks above or below their letter */
+function showLetters(
   page: PDFPage,
   chunk: DrawChunk,
   plan: ChunkPlan,
   gaps: readonly number[],
   letterSpacing: number,
   size: number
-): PDFOperator {
-  const gapShift = (count: number): number => Math.round((-letterSpacing * count * 1000) / size)
-  const hiddenBefore = (index: number): number => gaps[chunk.start + index] ?? 0
-
-  const array = PDFArray.withContext(page.doc.context)
-  if (!plan.kerned) {
-    let hidden = 0
-    for (let i = 0; i < plan.chars.length; i += 1) hidden += hiddenBefore(i)
-    if (letterSpacing !== 0 && hidden > 0) array.push(PDFNumber.of(gapShift(hidden)))
-    array.push(chunk.font.encodeText(chunk.text))
-    return PDFOperator.of(PDFOperatorNames.ShowTextAdjusted, [array])
+): PDFOperator[] {
+  const { context } = page.doc
+  const perPoint = 1000 / size
+  const perUnit = 1000 / chunk.probe.unitsPerEm
+  const operators: PDFOperator[] = []
+  let array = PDFArray.withContext(context)
+  const back = (amount: number): void => {
+    const rounded = Math.round(amount)
+    if (rounded !== 0) array.push(PDFNumber.of(rounded))
+  }
+  const flush = (): void => {
+    if (array.size() > 0) operators.push(PDFOperator.of(PDFOperatorNames.ShowTextAdjusted, [array]))
+    array = PDFArray.withContext(context)
   }
 
-  plan.chars.forEach((char, index) => {
-    const hidden = hiddenBefore(index)
-    if (letterSpacing !== 0 && hidden > 0) array.push(PDFNumber.of(gapShift(hidden)))
-    array.push(chunk.font.encodeText(char))
-    const adjustment = plan.adjustments[index]
-    if (adjustment !== undefined && adjustment !== 0) array.push(PDFNumber.of(adjustment))
+  if (plan.letters === null) {
+    let hidden = 0
+    for (let i = 0; i < plan.chars.length; i += 1) hidden += gaps[chunk.start + i] ?? 0
+    back(-letterSpacing * hidden * perPoint)
+    array.push(chunk.font.encodeText(chunk.text))
+    flush()
+    return operators
+  }
+
+  const { glyphs, positions } = plan.layout
+  const steps = stepsThrough(chunk, plan, plan.letters, gaps, letterSpacing)
+  let rise = 0
+  plan.letters.forEach((letters, index) => {
+    const { xAdvance, xOffset, yOffset } = positions[index]
+    if (yOffset !== rise) {
+      flush()
+      operators.push(textRise(yOffset * plan.scale))
+      rise = yOffset
+    }
+    // The dot of a letter that was taken apart has no letter of its own, so the two are read as one
+    const apart = plan.letters?.[index + 1]?.length === 0
+    if (apart && letters.length > 0) {
+      flush()
+      operators.push(startReadAs(letters.join('')))
+    }
+    back(-steps[index].before * perPoint)
+    back(-xOffset * perUnit)
+    array.push(PDFHexString.of(encodeGlyph(chunk.font, glyphs[index], letters.join(''))))
+    back(xOffset * perUnit)
+    if (index < glyphs.length - 1) {
+      back((glyphs[index].advanceWidth - xAdvance) * perUnit)
+      if (letters.length === 0) back(letterSpacing * perPoint)
+    }
+    if (letters.length === 0 && !apart && index > 0) {
+      flush()
+      operators.push(endReadAs())
+    }
   })
-  return PDFOperator.of(PDFOperatorNames.ShowTextAdjusted, [array])
+  flush()
+  if (rise !== 0) operators.push(textRise(0))
+  return operators
 }
 
 function penPlaced(run: SvgRun, chunks: readonly DrawChunk[]): SvgRun {
@@ -622,7 +778,8 @@ function penPlaced(run: SvgRun, chunks: readonly DrawChunk[]): SvgRun {
   if (probe === undefined) return run
   let ink = null
   try {
-    ink = inkOffsets(probe.layout(run.text), probe.unitsPerEm, run.fontSize, run.letterSpacing)
+    const layout = probe.layout(run.text, { ...chunks[0].features })
+    ink = inkOffsets(layout, probe.unitsPerEm, run.fontSize, run.letterSpacing)
   } catch {
     ink = null
   }
@@ -647,7 +804,7 @@ async function withMarkers(
   }
 
   const plans = await markersOf(source, runs, async (run) => {
-    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily)
+    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily, run.text)
     const font = await cache.get(style.family, style.style, style.features)
     return font.ok ? font.probe : undefined
   })

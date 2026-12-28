@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { screenTextNode } from '../src/main/text'
+import { isOffPage, screenTextNode } from '../src/main/text'
 
 const MIXED = Symbol('mixed')
 Object.assign(globalThis, { figma: { mixed: MIXED } })
@@ -238,11 +238,10 @@ describe('screenTextNode: compositing', () => {
     expect(code(text(spilling))).toBeNull()
   })
 
-  it('scripts with joined or moving letters stay drawings', () => {
-    for (const characters of ['التعلّم', 'शिक्षक', 'שלום']) {
-      expect(code(fakeText(plain, { characters }))).toBe('reject.script')
+  it('scripts with joined or moving letters are tried like any other text', () => {
+    for (const characters of ['التعلّم', 'शिक्षक', 'שלום', '学习 учиться']) {
+      expect(code(fakeText(plain, { characters }))).toBeNull()
     }
-    expect(code(fakeText(plain, { characters: '学习 учиться' }))).toBeNull()
   })
 
   it('ignores parents above the exported root, like the preflight', () => {
@@ -251,6 +250,24 @@ describe('screenTextNode: compositing', () => {
     const inner = frame({}, root)
     expect(code(fakeText(plain, { parent: inner }), root)).toBeNull()
     expect(code(fakeText(plain, { parent: inner }))).toBe('reject.translucent')
+  })
+
+  it('text beside the page is left out, text that reaches into it is not', () => {
+    const page = frame({
+      clipsContent: true,
+      absoluteBoundingBox: { x: 0, y: 0, width: 595, height: 842 }
+    }) as unknown as SceneNode
+    const at = (x: number, ink: unknown): TextNode =>
+      fakeText(plain, {
+        absoluteBoundingBox: { x, y: 10, width: 100, height: 20 },
+        absoluteRenderBounds: ink
+      })
+    expect(isOffPage(at(655, null), page)).toBe(true)
+    expect(isOffPage(at(550, { x: 550, y: 12, width: 45, height: 16 }), page)).toBe(false)
+    // Nothing to see for another reason, such as a transparent layer
+    expect(isOffPage(at(20, null), page)).toBe(false)
+    const open = { ...page, clipsContent: false } as unknown as SceneNode
+    expect(isOffPage(at(655, null), open)).toBe(false)
   })
 
   it('stops at the page', () => {

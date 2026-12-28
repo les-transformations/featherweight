@@ -1,7 +1,14 @@
 import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
 
-import { contoursOf, formatAt, formatIndex, indexOf } from '../src/lib/listNumbers'
+import {
+  Contour,
+  contoursOf,
+  formatAt,
+  formatIndex,
+  indexOf,
+  readIndex
+} from '../src/lib/listNumbers'
 import { parseSvgText } from '../src/lib/svgText'
 import { TextRunSource } from '../src/lib/types'
 import { markersOf } from '../src/ui/listMarkers'
@@ -89,6 +96,44 @@ describe('reading the numbers Figma drew', () => {
     const roman = Array.from({ length: 14 }, (_, i) => `${formatIndex('roman', i + 1)}.`)
     expect(await readSample('inter-alpha')).toEqual(letters)
     expect(await readSample('inter-roman')).toEqual(roman)
+  })
+})
+
+describe('labels whose letters touch or look alike', () => {
+  const box = (x: number, y: number, width: number, height: number): Contour => [
+    [x, y],
+    [x + width, y],
+    [x + width, y + height],
+    [x, y + height]
+  ]
+  // A made-up font in em units: the arm of the "f" reaches over the full stop
+  const font: Record<string, Contour[]> = {
+    e: [box(0, -0.5, 0.4, 0.5)],
+    f: [box(0, -0.7, 0.1, 0.7), box(0, -0.7, 0.5, 0.1)],
+    g: [box(0, -0.5, 0.4, 0.1), box(0.3, -0.5, 0.1, 0.7)],
+    '.': [box(0, -0.1, 0.1, 0.1)]
+  }
+  const shape = (label: string): readonly Contour[] | null => {
+    const letters = [...label].map((letter) => font[letter])
+    if (letters.some((letter) => letter === undefined)) return null
+    return letters.flatMap((own, at) =>
+      own.map((contour) => contour.map(([x, y]) => [x + at * 0.3, y] as const))
+    )
+  }
+  const line = { x: 100, y: 20, fontSize: 10 }
+  const drawn = (label: string): Contour[] =>
+    (shape(label) ?? []).map((contour) =>
+      contour.map(([x, y]) => [90 + x * 10, 20 + y * 10] as const)
+    )
+
+  it('are read as a whole', () => {
+    expect(readIndex(drawn('f.'), line, 'letters', shape)).toBe(6)
+    expect(readIndex(drawn('f.'), line, 'letters', shape, 6)).toBe(6)
+  })
+
+  it('but never as the number that was expected when the shapes say otherwise', () => {
+    expect(readIndex(drawn('f.'), line, 'letters', shape, 5)).toBeNull()
+    expect(readIndex(drawn('f.'), line, 'letters', shape, 7)).toBeNull()
   })
 })
 

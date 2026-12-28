@@ -1,6 +1,6 @@
 {
   "name": "featherweight",
-  "version": "3.3.0-suraasa.6",
+  "version": "3.3.0-suraasa.7",
   "private": true,
   "description": "Figma plugin: export selected frames to a light PDF with real embedded fonts",
   "repository": {
@@ -29,6 +29,7 @@
   "dependencies": {
     "@create-figma-plugin/ui": "^4.0.3",
     "@create-figma-plugin/utilities": "^4.0.3",
+    "bidi-js": "^1.0.3",
     "fontkit": "^2.0.4",
     "pdf-lib": "^1.17.1",
     "preact": "^10.29.8"

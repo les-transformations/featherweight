@@ -998,7 +998,46 @@ function parseExpoStyle(dir: string): { style: string; weight: number; italic: b
   return { style, weight, italic }
 }
 
-const EXPO_GROUPS: FamilyGroup[] = EXPO_FAMILIES.map((entry) => ({
+/**
+ * The Noto fonts for joined and right-to-left scripts, each in the same nine weights.
+ * Compared with Figma line by line. Bengali stays at 0.4.0: later ones have the letters of a newer design.
+ * Gujarati, Kannada and Malayalam are left out, because no version of the files matches Figma's.
+ */
+const NOTO_SCRIPTS: ExpoFamily[] = [
+  ['noto-sans-arabic', 'Noto Sans Arabic', 'NotoSansArabic', '0.4.3'],
+  ['noto-sans-hebrew', 'Noto Sans Hebrew', 'NotoSansHebrew', '0.4.1'],
+  ['noto-sans-devanagari', 'Noto Sans Devanagari', 'NotoSansDevanagari', '0.4.2'],
+  ['noto-sans-bengali', 'Noto Sans Bengali', 'NotoSansBengali', '0.4.0'],
+  ['noto-sans-tamil', 'Noto Sans Tamil', 'NotoSansTamil', '0.4.3'],
+  ['noto-sans-telugu', 'Noto Sans Telugu', 'NotoSansTelugu', '0.4.2'],
+  ['noto-sans-thai', 'Noto Sans Thai', 'NotoSansThai', '0.4.2']
+].map(([slug, family, prefix, version]) => ({
+  slug,
+  family,
+  prefix,
+  version,
+  styles: [
+    '100Thin',
+    '200ExtraLight',
+    '300Light',
+    '400Regular',
+    '500Medium',
+    '600SemiBold',
+    '700Bold',
+    '800ExtraBold',
+    '900Black'
+  ]
+}))
+
+const URDU: ExpoFamily = {
+  slug: 'noto-nastaliq-urdu',
+  family: 'Noto Nastaliq Urdu',
+  prefix: 'NotoNastaliqUrdu',
+  version: '0.4.2',
+  styles: ['400Regular', '500Medium', '600SemiBold', '700Bold']
+}
+
+const EXPO_GROUPS: FamilyGroup[] = [...EXPO_FAMILIES, ...NOTO_SCRIPTS, URDU].map((entry) => ({
   source: 'expo' as const,
   latinOnly: entry.hangul === true ? undefined : (true as const),
   families: [entry.family],

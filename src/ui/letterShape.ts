@@ -1,4 +1,4 @@
-import { Contour, flatten, LetterShape, PathStep, Point } from '../lib/listNumbers'
+import { Contour, flatten, LetterShape, NUMBER_FEATURES, PathStep, Point } from '../lib/listNumbers'
 import { SvgRun } from '../lib/svgText'
 import { FontProbe } from './fontkitAdapter'
 
@@ -22,11 +22,25 @@ export function letterShapeOf(probe: FontProbe): LetterShape {
 }
 
 function outline(probe: FontProbe, letter: string): Contour[] | null {
-  if (!probe.hasGlyphForCodePoint(letter.codePointAt(0) ?? 0)) return null
-  const glyph = probe.layout(letter).glyphs[0]
-  const commands = (glyph?.path as unknown as { commands?: Command[] } | undefined)?.commands
+  if (![...letter].every((own) => probe.hasGlyphForCodePoint(own.codePointAt(0) ?? 0))) return null
+  const { glyphs, positions } = probe.layout(letter, { ...NUMBER_FEATURES })
+  const out: Contour[] = []
+  let left = 0
+  for (const [index, glyph] of glyphs.entries()) {
+    const contours = contoursOfGlyph(glyph, probe.unitsPerEm)
+    if (contours === null) return null
+    const from = left + positions[index].xOffset / probe.unitsPerEm
+    for (const contour of contours) out.push(contour.map(([x, y]): Point => [from + x, y]))
+    left += positions[index].xAdvance / probe.unitsPerEm
+  }
+  return out
+}
+
+/** The outline of one glyph in em units, y pointing down */
+export function contoursOfGlyph(glyph: { path: unknown }, unitsPerEm: number): Contour[] | null {
+  const commands = (glyph.path as { commands?: Command[] } | undefined)?.commands
   if (commands === undefined) return null
-  return flatten(stepsOf(commands, 1 / probe.unitsPerEm))
+  return flatten(stepsOf(commands, 1 / unitsPerEm))
 }
 
 function stepsOf(commands: readonly Command[], scale: number, x = 0, y = 0): PathStep[] {

@@ -1,14 +1,18 @@
-import { styleForRun } from '../lib/runStyle'
+import { featureKey, styleForRun } from '../lib/runStyle'
 import { codePointsOf, parseSvgText, ParseXml, SvgRun } from '../lib/svgText'
 import { inkWidthOf, widthMismatch } from '../lib/textMetrics'
 import { underlineBand, underlinesPlaceable } from '../lib/underline'
 import { Reason, StoredFont, TextRunSource } from '../lib/types'
 import { inkDifference } from '../lib/inkProfile'
+import { fallbackCouldHave, fallbackFontsFor } from '../lib/glyphFallback'
 import { isIgnorable } from '../lib/ignorable'
+import { needsShaping } from '../lib/shaping'
 import { Contour, contoursOf } from '../lib/listNumbers'
 import { checkCoverage, missingCodePoints, probeFont } from './fontSource'
+import { FontProbe } from './fontkitAdapter'
 import { runOutline } from './letterShape'
 import { markersOf } from './listMarkers'
+import { RunFont, shapedProblem } from './shapedCheck'
 
 export type ValidationOutcome = {
   eligible: string[]
@@ -60,7 +64,7 @@ async function ourLetters(
 ): Promise<Contour[] | null> {
   const out: Contour[] = []
   for (const run of runs) {
-    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily)
+    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily, run.text)
     const probe = await probeFont({ family: style.family, style: style.style })
     if (probe === undefined || missingCodePoints(probe, codePointsOf([run])).length > 0) return null
     // Figma puts the baseline on a whole pixel
@@ -92,6 +96,19 @@ async function canDraw(
   }
 }
 
+/** Small caps that don't fit say nothing about plain text in the same font */
+function settingOf({
+  family,
+  style,
+  features
+}: {
+  family: string
+  style: string
+  features: Readonly<Record<string, boolean>>
+}): string {
+  return `${family} ${style} ${featureKey(features)}`
+}
+
 async function findDifferingFonts(
   sources: readonly TextRunSource[],
   parseXml: ParseXml
@@ -104,8 +121,10 @@ async function findDifferingFonts(
     const runs = parseSvgText(source.svg, parseXml)
     if (runs.length !== 1 || isCutShort(source, runs)) continue
     const run = runs[0]
-    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily)
-    const key = `${style.family} ${style.style}`
+    // Compared letter by letter instead, see shapedCheck
+    if (needsShaping(run.text)) continue
+    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily, run.text)
+    const key = settingOf(style)
     if (checked.has(key)) continue
 
     const probe = await probeFont({ family: style.family, style: style.style })
@@ -143,9 +162,45 @@ async function canUnderline(
   return true
 }
 
+async function firstCovering(
+  style: string,
+  missing: readonly number[]
+): Promise<FontProbe | undefined> {
+  if (!fallbackCouldHave(missing)) return undefined
+  for (const ref of fallbackFontsFor(style)) {
+    const probe = await probeFont(ref)
+    if (probe !== undefined && missingCodePoints(probe, missing).length === 0) return probe
+  }
+  return undefined
+}
+
+/** Joined scripts only replace Figma's drawing when they come out the same */
+async function shapesDiffer(
+  source: TextRunSource,
+  runs: readonly SvgRun[]
+): Promise<Reason | null> {
+  if (!runs.some(({ text }) => needsShaping(text))) return null
+  const fonts: RunFont[] = []
+  for (const run of runs) {
+    const { family, style, features } = styleForRun(
+      source,
+      run.fontWeight,
+      run.italic,
+      run.fontFamily,
+      run.text
+    )
+    const probe = await probeFont({ family, style })
+    if (probe === undefined) return { code: 'reject.shapeDiffers' }
+    const missing = missingCodePoints(probe, codePointsOf([run]))
+    const other = missing.length === 0 ? undefined : await firstCovering(style, missing)
+    fonts.push({ probe, features, missing: new Set(missing), other })
+  }
+  return shapedProblem(source, runs, fonts)
+}
+
 async function canNumber(source: TextRunSource, runs: readonly SvgRun[]): Promise<boolean> {
   const markers = await markersOf(source, runs, (run) => {
-    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily)
+    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily, run.text)
     return probeFont({ family: style.family, style: style.style })
   })
   return markers !== null
@@ -190,11 +245,12 @@ async function whyOutline(
   if (runs.length === 0) return { code: 'reject.svgEmpty' }
   if (isCutShort(source, runs)) return { code: 'reject.cutShort' }
 
-  const styleOf = (run: SvgRun) => styleForRun(source, run.fontWeight, run.italic, run.fontFamily)
+  const styleOf = (run: SvgRun) =>
+    styleForRun(source, run.fontWeight, run.italic, run.fontFamily, run.text)
   const families = new Map<string, { family: string; style: string; codePoints: number[] }>()
   for (const run of runs) {
     const style = styleOf(run)
-    const key = `${style.family} ${style.style}`
+    const key = settingOf(style)
     const found = families.get(key)
     const points = codePointsOf([run])
     if (found === undefined) families.set(key, { ...style, codePoints: points })
@@ -226,5 +282,5 @@ async function whyOutline(
   if (!(await canUnderline(source, runs, [...families.values()])))
     return { code: 'reject.decorated' }
   if (!(await canNumber(source, runs))) return { code: 'reject.listNumber' }
-  return null
+  return shapesDiffer(source, runs)
 }

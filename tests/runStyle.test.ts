@@ -132,4 +132,14 @@ describe('styleForRun: OpenType features', () => {
     source.segments[0].features = { ss18: true, kern: false }
     expect(styleForRun(source, 400, false).features).toEqual({ ss18: true, kern: false })
   })
+
+  it('small caps next to plain text: the letters of the line tell which is which', () => {
+    const source = {
+      ...sourceWith([segment('Lora', 'Regular', 0, 11), segment('Lora', 'Regular', 11, 21)]),
+      characters: 'Plain then Small Caps'
+    }
+    source.segments[1].features = { smcp: true }
+    expect(styleForRun(source, 400, false, 'Lora', 'Plain then ').features).toEqual({})
+    expect(styleForRun(source, 400, false, 'Lora', 'Small Caps').features).toEqual({ smcp: true })
+  })
 })

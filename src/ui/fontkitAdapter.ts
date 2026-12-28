@@ -4,57 +4,141 @@ import { Font } from 'fontkit'
 
 import { FontFacts, parseFontVersion } from '../lib/fontFile'
 import { FACTS_VERSION } from '../lib/types'
+import { Outline, trueTypeOutline } from '../lib/trueTypeOutline'
 import { PDFDocument } from 'pdf-lib'
 
 export type FontProbe = Font
 
 type PdfLibFontkit = Parameters<PDFDocument['registerFontkit']>[0]
 
-type Subset2 = { includeGlyph: (glyph: never) => number; encode: () => Uint8Array; cff?: unknown }
+type Subset2 = {
+  glyphs: number[]
+  /** Only in TrueType fonts */
+  glyphEncoder?: unknown
+  _addGlyph: (id: number) => number
+  glyf: Uint8Array[]
+  loca: { offsets: number[] }
+  hmtx: { metrics: Array<{ advance: number; bearing: number }> }
+  offset: number
+  includeGlyph: (glyph: never) => number
+  encode: () => Uint8Array
+  cff?: unknown
+}
 
 function asFont(value: unknown): Font {
   const font = value as Font & { fonts?: unknown }
   if (font.fonts !== undefined) {
     throw new Error(t('font.ttc'))
   }
-  measureEmptyGlyphs(font)
   return font
 }
 
-type Outlined = {
-  id: number
-  _font: { loca?: { offsets?: readonly number[] } }
-  _getCBox: (internal?: boolean) => unknown
-}
-
-const NOTHING = Object.freeze({ minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 })
-const patched = new WeakSet<object>()
-
-/**
- * fontkit reads the size of a space from whatever comes next in the file. In IBM Plex Mono the space is the
- * very last glyph, so there is nothing to read and every text with a space in it fails.
- */
-function measureEmptyGlyphs(font: Font): void {
-  if ((font as unknown as { directory?: { tables?: object } }).directory?.tables === undefined)
-    return
-  if (!('glyf' in (font as unknown as { directory: { tables: object } }).directory.tables)) return
-  let proto: object | null = Object.getPrototypeOf(font.getGlyph(0)) as object | null
-  while (proto !== null && !Object.prototype.hasOwnProperty.call(proto, '_getCBox')) {
-    proto = Object.getPrototypeOf(proto) as object | null
-  }
-  if (proto === null || patched.has(proto)) return
-  patched.add(proto)
-  const target = proto as Outlined
-  const original = target._getCBox
-  target._getCBox = function (this: Outlined, internal?: boolean): unknown {
-    const offsets = this._font.loca?.offsets
-    const empty = offsets !== undefined && offsets[this.id] === offsets[this.id + 1]
-    return empty ? NOTHING : original.call(this, internal)
-  }
+/** Every font goes through here, so that fontkit's own faults are mended before it is used */
+function open(bytes: Uint8Array, postscriptName?: string): Font {
+  const font = asFont(fontkit.create(bytes as Buffer, postscriptName))
+  mend(font)
+  return font
 }
 
 export function createProbe(bytes: Uint8Array): FontProbe {
-  return asFont(fontkit.create(bytes as Buffer))
+  return open(bytes)
+}
+
+type Prototype = Record<string, unknown> & { mended?: true }
+
+/** For every glyph of a layout, in the order of the text: the letters it was made from */
+const letters = new WeakMap<object, ReadonlyArray<readonly number[]>>()
+
+export function lettersOf(
+  layout: ReturnType<FontProbe['layout']>
+): ReadonlyArray<readonly number[]> | undefined {
+  return letters.get(layout)
+}
+
+const prototypeWith = (value: unknown, method: string): Prototype | undefined => {
+  let prototype = value as object | null
+  while (prototype !== null && prototype !== undefined) {
+    if (Object.prototype.hasOwnProperty.call(prototype, method)) return prototype as Prototype
+    prototype = Object.getPrototypeOf(prototype) as object | null
+  }
+  return undefined
+}
+
+/**
+ * Two faults in fontkit 2.0.4 that end in an exception:
+ *
+ * - A glyph without a shape, such as the space, has no header to read its size from. When it is the last
+ *   glyph of the file, reading one runs past the end (IBM Plex Mono).
+ * - A mark that has no place on the letter before it, which is common in Arabic and Indian fonts. The
+ *   rule should then be passed over.
+ */
+function mend(font: Font): void {
+  const inner = font as unknown as {
+    loca?: { offsets?: number[] }
+    getGlyph?: (id: number) => unknown
+    _layoutEngine?: { engine?: { GPOSProcessor?: unknown } }
+  }
+
+  if (inner.loca?.offsets !== undefined && inner.getGlyph !== undefined) {
+    const glyph = prototypeWith(inner.getGlyph(0), '_getCBox')
+    if (glyph !== undefined && glyph.mended !== true) {
+      glyph.mended = true
+      const read = glyph._getCBox as (internal?: boolean) => unknown
+      const empty = Object.freeze({ minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 })
+      glyph._getCBox = function (
+        this: { id: number; _font: { loca: { offsets: number[] } } },
+        internal?: boolean
+      ) {
+        const { offsets } = this._font.loca
+        if (offsets[this.id] === offsets[this.id + 1]) return empty
+        return read.call(this, internal)
+      }
+    }
+  }
+
+  // Not a fault: a glyph shared by several letters only remembers the first, so keep them per layout
+  const substituting = prototypeWith(inner._layoutEngine?.engine, 'substitute')
+  if (substituting !== undefined && substituting.mended !== true) {
+    substituting.mended = true
+    const substitute = substituting.substitute as (run: object) => void
+    substituting.substitute = function (
+      this: { glyphInfos?: Array<{ codePoints: number[] }> | null },
+      run: object
+    ) {
+      substitute.call(this, run)
+      const infos = this.glyphInfos
+      if (infos)
+        letters.set(
+          run,
+          infos.map(({ codePoints }) => [...codePoints])
+        )
+    }
+  }
+
+  const positioning = prototypeWith(inner._layoutEngine?.engine?.GPOSProcessor, 'applyAnchor')
+  if (positioning !== undefined && positioning.mended !== true) {
+    positioning.mended = true
+    const NO_PLACE = new Error('no anchor')
+    const apply = positioning.applyAnchor as (...args: unknown[]) => void
+    const lookup = positioning.applyLookup as (...args: unknown[]) => boolean
+    positioning.applyAnchor = function (
+      this: unknown,
+      mark: { markAnchor?: unknown } | null,
+      base: unknown,
+      index: unknown
+    ) {
+      if (base === null || base === undefined || !mark?.markAnchor) throw NO_PLACE
+      apply.call(this, mark, base, index)
+    }
+    positioning.applyLookup = function (this: unknown, ...args: unknown[]) {
+      try {
+        return lookup.apply(this, args)
+      } catch (error) {
+        if (error === NO_PLACE) return false
+        throw error
+      }
+    }
+  }
 }
 
 export function collectionFaces(bytes: Uint8Array): FontProbe[] | null {
@@ -153,10 +237,54 @@ export function namesOf(font: FontProbe): { family: string; subfamily: string } 
   }
 }
 
+/** Above every glyph number a font can have */
+const DRAWN = 0x10000
+
+/** Adds shapes of our own to the part of a font that goes into the PDF. Null for fonts that can't take them */
+function drawer(
+  subset: Subset2,
+  font: Font
+): ((outline: Outline, advance: number) => number) | null {
+  if (subset.glyphEncoder === undefined) return null
+  const own = new Map<number, { outline: Outline; advance: number }>()
+  const add = subset._addGlyph.bind(subset)
+  subset._addGlyph = (id) => {
+    const shape = own.get(id)
+    if (shape === undefined) return add(id)
+    const { outline, advance } = shape
+    const bytes = trueTypeOutline(outline)
+    if (bytes === null) throw new Error('This outline has curves a TrueType font has no room for')
+    const lefts = outline.commands.flatMap(({ args }) => args.filter((_, at) => at % 2 === 0))
+    subset.glyf.push(bytes)
+    subset.loca.offsets.push(subset.offset)
+    subset.hmtx.metrics.push({
+      advance,
+      bearing: lefts.length === 0 ? 0 : lefts.reduce((a, b) => Math.min(a, b))
+    })
+    subset.offset += bytes.length
+    return subset.glyf.length - 1
+  }
+  const { maxp } = font as unknown as { maxp: { maxPoints: number; maxContours: number } }
+  return (outline, advance) => {
+    const id = DRAWN + own.size
+    own.set(id, { outline, advance })
+    const { commands } = outline
+    maxp.maxPoints = Math.max(
+      maxp.maxPoints,
+      commands.reduce((sum, { args }) => sum + args.length / 2, 0)
+    )
+    maxp.maxContours = Math.max(
+      maxp.maxContours,
+      commands.filter(({ command }) => command === 'moveTo').length
+    )
+    return subset.glyphs.push(id) - 1
+  }
+}
+
 export function pdfLibFontkit(): PdfLibFontkit {
   const adapter = {
     create(bytes: Uint8Array, postscriptName?: string): unknown {
-      const font = asFont(fontkit.create(bytes as Buffer, postscriptName))
+      const font = open(bytes, postscriptName)
       const mutable = font as unknown as Record<string, unknown>
       const createSubset = (mutable.createSubset as () => Subset2).bind(font)
 
@@ -166,9 +294,13 @@ export function pdfLibFontkit(): PdfLibFontkit {
 
       mutable.createSubset = (): unknown => {
         const subset = createSubset()
+        const drawGlyph = drawer(subset, font)
         return {
+          ...(drawGlyph === null ? {} : { drawGlyph }),
           cff: subset.cff,
           includeGlyph: (glyph: never) => subset.includeGlyph(glyph),
+          // The same shape once more, for when it stands for another letter
+          repeatGlyph: (id: number) => subset.glyphs.push(id) - 1,
           encodeStream: () => {
             const handlers: Record<string, ((payload: never) => void) | undefined> = {}
             const stream = {

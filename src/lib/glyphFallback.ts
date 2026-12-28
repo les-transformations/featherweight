@@ -11,9 +11,14 @@ export function fallbackFontsFor(style: string): FontRef[] {
   })
 }
 
+/** In the Thai part of Unicode, but a currency sign that many fonts have */
+const BAHT = 0x0e3f
+
 /** Emoji and joined scripts are in none of the fonts above, so there is no need to download them to find out */
 export function fallbackCouldHave(codePoints: readonly number[]): boolean {
-  return codePoints.every((point) => point < 0x1f000 && !needsShaping(String.fromCodePoint(point)))
+  return codePoints.every(
+    (point) => point === BAHT || (point < 0x1f000 && !needsShaping(String.fromCodePoint(point)))
+  )
 }
 
 export type RunChunk = { text: string; fallback: boolean }

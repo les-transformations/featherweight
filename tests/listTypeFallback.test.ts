@@ -127,3 +127,25 @@ describe('extractText: numbered lists', () => {
     expect(result.source.outline).toBeUndefined()
   })
 })
+
+describe('extractText: small caps', () => {
+  it('become the font features that draw them', async () => {
+    const featuresFor = async (textCase: string): Promise<unknown> => {
+      const node = fakeNode([{ text: 'one', type: 'NONE', indentation: 0 }], [0, 0])
+      const read = node.getStyledTextSegments.bind(node) as (fields: string[]) => object[]
+      const result = await extract({
+        ...node,
+        getStyledTextSegments: (fields: string[]) =>
+          read(fields).map((own) => ({ ...own, textCase, openTypeFeatures: { ONUM: true } }))
+      } as unknown as TextNode)
+      return 'failed' in result ? result : result.source.segments[0].features
+    }
+    await expect(featuresFor('ORIGINAL')).resolves.toEqual({ onum: true })
+    await expect(featuresFor('SMALL_CAPS')).resolves.toEqual({ onum: true, smcp: true })
+    await expect(featuresFor('SMALL_CAPS_FORCED')).resolves.toEqual({
+      onum: true,
+      smcp: true,
+      c2sc: true
+    })
+  })
+})

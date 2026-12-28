@@ -80,6 +80,20 @@ describe('validateSources: comparing font versions', () => {
     expect(outcome.eligible).toEqual(['a'])
   })
 
+  it('small caps that differ leave plain text in the same font alone', async () => {
+    probes.set('Mixed Regular', fakeProbe(600))
+    const caps = source('caps', 'Mixed', 33)
+    caps.segments[0].features = { smcp: true }
+    const outcome = await validateSources(
+      [caps, source('plain', 'Mixed', 30)],
+      [],
+      undefined,
+      parseXml
+    )
+    expect(outcome.eligible).toEqual(['plain'])
+    expect(outcome.rejected.map((item) => item.nodeId)).toEqual(['caps'])
+  })
+
   it('beyond the tolerance, every node with that font is outlined, with the difference as the reason', async () => {
     probes.set('Other Regular', fakeProbe(600))
     const outcome = await validateSources(
@@ -100,6 +114,21 @@ describe('validateSources: comparing font versions', () => {
     probes.set('Unknown Regular', fakeProbe(600))
     const outcome = await validateSources([source('a', 'Unknown')], [], undefined, parseXml)
     expect(outcome.eligible).toEqual(['a'])
+  })
+})
+
+describe('validateSources: a font that can not be read', () => {
+  it('costs only its own text boxes, not the rest of the page', async () => {
+    const broken = (): never => {
+      throw new RangeError('Offset is outside the bounds of the DataView')
+    }
+    probes.set('Broken Regular', { ...fakeProbe(600), layout: broken })
+    const underlined = source('a', 'Broken', 30)
+    underlined.segments = [{ ...underlined.segments[0], listType: 'ORDERED' }]
+    const sources = [underlined, source('b', 'Same', 30)]
+    const outcome = await validateSources(sources, [], undefined, parseXml)
+    expect(outcome.eligible).toEqual(['b'])
+    expect(outcome.rejected.map(({ nodeId }) => nodeId)).toEqual(['a'])
   })
 })
 

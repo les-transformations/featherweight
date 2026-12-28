@@ -1,4 +1,6 @@
+import { intersect } from '../lib/clipRect'
 import { arrange } from '../lib/readingOrder'
+import { featureKey } from '../lib/runStyle'
 import { transformScale } from '../lib/imageTarget'
 import { needsShaping } from '../lib/shaping'
 import { FontRef, PageTarget, Reason, TextRunSource, TextSegment } from '../lib/types'
@@ -26,8 +28,6 @@ export function screenTextNode(
   if (node.visible === false) return { ok: false, reason: { code: 'reject.hidden' } }
   if (node.characters === '') return { ok: false, reason: { code: 'reject.empty' } }
   if (!isAxisAligned(node)) return { ok: false, reason: { code: 'reject.rotated' } }
-  // Joined letters, vowel signs and right-to-left lines: Figma's drawing is right, ours could be wrong
-  if (needsShaping(node.characters)) return { ok: false, reason: { code: 'reject.script' } }
 
   // A layer with several colours is fine as long as every one of them is a plain solid: the SVG carries
   // a fill per run and drawRun paints each run with its own.
@@ -171,6 +171,14 @@ function screenAncestors(node: TextNode, root: BaseNode | undefined): Reason | n
   return null
 }
 
+/** Text beside the page, which nobody sees. It would still turn up in search and in copied text */
+export function isOffPage(node: TextNode, page: SceneNode): boolean {
+  if (!('clipsContent' in page) || !page.clipsContent) return false
+  const [box, frame] = [node.absoluteBoundingBox, page.absoluteBoundingBox]
+  if (node.absoluteRenderBounds !== null || box === null || frame === null) return false
+  return intersect(box, frame) === null
+}
+
 export async function extractText(
   node: TextNode,
   frame: SceneNode
@@ -216,25 +224,21 @@ export async function extractText(
         segment.hyperlink === null
           ? null
           : { type: segment.hyperlink.type, value: segment.hyperlink.value ?? '' },
-      features: Object.fromEntries(
-        Object.entries(segment.openTypeFeatures ?? {}).map(([tag, enabled]) => [
-          tag.toLowerCase(),
-          enabled === true
-        ])
-      )
+      features: featuresOf(segment)
     }))
 
-    const outline = segments.some((segment) => segment.listType === 'ORDERED')
-      ? await withTimeout(
-          node.exportAsync({
-            format: 'SVG_STRING',
-            svgOutlineText: true,
-            useAbsoluteBounds: true
-          }),
-          SVG_TIMEOUT_MS,
-          node.name
-        )
-      : undefined
+    const outline =
+      segments.some((segment) => segment.listType === 'ORDERED') || needsShaping(node.characters)
+        ? await withTimeout(
+            node.exportAsync({
+              format: 'SVG_STRING',
+              svgOutlineText: true,
+              useAbsoluteBounds: true
+            }),
+            SVG_TIMEOUT_MS,
+            node.name
+          )
+        : undefined
 
     const fontRefs = segments.map((segment) => segment.fontName)
 
@@ -268,13 +272,33 @@ export async function extractText(
   }
 }
 
-function lookOf({ fontName, fontSize }: Pick<StyledTextSegment, 'fontName' | 'fontSize'>): string {
+/** Font features by their OpenType names. Figma sets small caps apart, as a kind of upper case */
+function featuresOf({
+  openTypeFeatures,
+  textCase
+}: Pick<StyledTextSegment, 'openTypeFeatures' | 'textCase'>): Record<string, boolean> {
+  const features = Object.fromEntries(
+    Object.entries(openTypeFeatures ?? {}).map(([tag, enabled]) => [
+      tag.toLowerCase(),
+      enabled === true
+    ])
+  )
+  if (textCase === 'SMALL_CAPS') return { ...features, smcp: true }
+  if (textCase === 'SMALL_CAPS_FORCED') return { ...features, smcp: true, c2sc: true }
+  return features
+}
+
+function lookOf(
+  segment: Pick<StyledTextSegment, 'fontName' | 'fontSize' | 'openTypeFeatures' | 'textCase'>
+): string {
+  const { fontName, fontSize } = segment
   // Not in Figma's typings, but there for variable fonts
   const axes = (fontName as { variationSettings?: Record<string, number> }).variationSettings ?? {}
   const settings = Object.entries(axes)
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([axis, value]) => `${axis}${value}`)
-  return [fontName.family, fontName.style, fontSize, ...settings].join('|')
+  const features = featureKey(featuresOf(segment))
+  return [fontName.family, fontName.style, fontSize, ...settings, features].join('|')
 }
 
 const SAMPLE_LETTERS = { min: 2, max: 1500 }
@@ -294,6 +318,8 @@ export async function addSamples(candidates: readonly TextCandidate[]): Promise<
       const length = characters.trim().length
       return (
         truncates !== true &&
+        // Compared shape by shape in every text box, see shapedCheck
+        !needsShaping(characters) &&
         length >= SAMPLE_LETTERS.min &&
         length <= SAMPLE_LETTERS.max &&
         segments.every(({ textDecoration, listType }) => {
