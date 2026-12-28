@@ -1,9 +1,8 @@
-import { missingFonts } from './fontStatus'
 import { isWhole, paintCoverage } from './cropWindow'
 import { frameImagePlan, windowOf } from './imageCrop'
 import { PixelSize } from './imageDensity'
 import { planImageTargets, scaledSize, shouldShrink } from './imageTarget'
-import { FontUsage, FrameItem, Preflight, Reason, Settings, StoredFont, TextReject } from './types'
+import { FontUsage, FrameItem, Preflight, Reason, Settings, TextReject } from './types'
 
 export type ImageForecast = {
   total: number
@@ -219,21 +218,21 @@ export function imageRoster(preflight: Preflight, settings: Settings): ImageRow[
   })
 }
 
+/** Every text that ends up as a drawing: by what it is, or because the user chose outlines for its font */
 export function outlinedTexts(
   structural: readonly TextReject[],
-  fonts: readonly FontUsage[],
-  stored: readonly StoredFont[]
+  chosen: readonly FontUsage[]
 ): TextReject[] {
   const byNode = new Map<string, TextReject>()
   for (const reject of structural) byNode.set(reject.nodeId, reject)
 
-  for (const font of missingFonts(fonts, stored)) {
+  for (const font of chosen) {
     for (const nodeId of font.nodeIds) {
       if (byNode.has(nodeId)) continue
       byNode.set(nodeId, {
         nodeId,
         name: '',
-        reason: { code: 'reject.missingFont', params: { family: font.family, style: font.style } }
+        reason: { code: 'reject.outlineChosen', params: { family: font.family, style: font.style } }
       })
     }
   }

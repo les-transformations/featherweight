@@ -1,12 +1,12 @@
 import { IconCheck16, IconWarning16, Muted, Text } from '@create-figma-plugin/ui'
 import { Fragment, JSX } from 'preact'
 
-import { fontReadiness } from '../lib/fontStatus'
+import { FontStop } from '../lib/fontStops'
 import { formatReason, t } from '../lib/i18n'
 import { forecastImages, uniformSize } from '../lib/preflight'
 import { StartIssue, startIssues } from '../lib/startStatus'
 import { ChevronGlyph } from './glyphs'
-import { EditorKind, FontUsage, FrameItem, Preflight, Settings, StoredFont } from '../lib/types'
+import { EditorKind, FontUsage, FrameItem, Preflight, Settings } from '../lib/types'
 import { unitWords } from './units'
 
 const REASONS_SHOWN = 2
@@ -16,15 +16,16 @@ export type StatusTarget = 'fonts' | 'options' | 'outline'
 type Props = {
   items: FrameItem[]
   preflight: Preflight | null
-  fonts: FontUsage[]
-  storedFonts: StoredFont[]
+  /** Fonts with text that can become real text */
+  needed: FontUsage[]
+  stops: FontStop[]
   settings: Settings
   editor: EditorKind
   onGo: (target: StatusTarget) => void
 }
 
 export function StatusList(props: Props): JSX.Element {
-  const issues = startIssues(props.settings, props.fonts, props.storedFonts, props.preflight)
+  const issues = startIssues(props.settings, props.stops, props.preflight)
 
   return (
     <Fragment>
@@ -106,23 +107,16 @@ function describe(issue: StartIssue): {
         goLabel: t('tab.options')
       }
 
-    case 'fontsMissing':
+    case 'fontsStop':
+    case 'fontsOutlined': {
+      const stopped = issue.kind === 'fontsStop'
       return {
-        head: t('start.fontsHead', { missing: issue.fonts, texts: issue.texts }),
-        detail: t('start.fontsDetail', { first: issue.first, rest: issue.rest, auto: issue.auto }),
+        head: t(stopped ? 'start.stopHead' : 'start.outlinedHead', { count: issue.fonts }),
+        detail: t('start.fontsDetail', { first: issue.first, rest: issue.rest }),
         go: 'fonts',
         goLabel: t('tab.fonts')
       }
-
-    case 'fontFiles':
-      return {
-        head: t(issue.mismatch ? 'start.fontFilesHead' : 'start.fontFilesUnusableHead', {
-          count: issue.count
-        }),
-        detail: issue.first,
-        go: 'fonts',
-        goLabel: t('tab.fonts')
-      }
+    }
 
     case 'structural': {
       const shown = issue.reasons
@@ -169,8 +163,8 @@ function fineLine(props: Props): string {
     }
   }
 
-  const readiness = fontReadiness(props.fonts, props.storedFonts)
-  const embedded = readiness.total - readiness.missing.length
+  const stopped = props.stops.reduce((sum, stop) => sum + stop.fonts.length, 0)
+  const embedded = props.needed.length - stopped
   if (props.settings.embedText && embedded > 0) {
     parts.push(t('start.fontsIncluded', { count: embedded }))
   }

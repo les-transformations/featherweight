@@ -29,6 +29,7 @@ import {
   SettingsSaveHandler,
   StoredFont,
   StoredFontsHandler,
+  TextValidateBusyHandler,
   TextValidateHandler,
   TextValidateResultHandler,
   ToastHandler,
@@ -46,11 +47,12 @@ import {
   resizeImageCached,
   resizeManyCached
 } from './imageCache'
-import { ValidationOutcome, validateSources } from './validateText'
+import { forgetLooks, ValidationOutcome, validateSources } from './validateText'
 
 export type Notice = { message: string; error: boolean } | null
 
 const SAVE_DEBOUNCE_MS = 200
+const STILL_BUSY_MS = 5_000
 
 export type MainState = {
   items: FrameItem[]
@@ -119,6 +121,7 @@ export function useMainState(): MainState {
     const offFonts = on<FontsHandler>('fonts', setFonts)
     const offStored = on<StoredFontsHandler>('fonts:stored', (next) => {
       resetFontCache()
+      forgetLooks()
       setStoredFonts(next)
       void backfillFontFacts(next)
     })
@@ -137,7 +140,8 @@ export function useMainState(): MainState {
       if (payload.keepOriginal === true && payload.imageHash !== undefined)
         rememberOriginal(payload.imageHash, payload.bytes)
       void resizeImageCached(payload).then((result) => {
-        if (result.ok) rememberOwnSize(result.width, result.height, generation)
+        if (result.ok && payload.enlarge === undefined)
+          rememberOwnSize(result.width, result.height, generation)
         emit<ImageResizeResultHandler>('image:resize:result', { reqId: payload.reqId, ...result })
       })
     })
@@ -170,6 +174,9 @@ export function useMainState(): MainState {
     })
 
     const offValidate = on<TextValidateHandler>('text:validate', (payload) => {
+      const busy = setInterval(() => {
+        emit<TextValidateBusyHandler>('text:validate:busy', { reqId: payload.reqId })
+      }, STILL_BUSY_MS)
       void validateSources(payload.sources, storedFontsRef.current, {
         glyphFallback: settingsRef.current.glyphFallback
       })
@@ -184,6 +191,7 @@ export function useMainState(): MainState {
           }))
         }))
         .then((outcome) => {
+          clearInterval(busy)
           emit<TextValidateResultHandler>('text:validate:result', {
             reqId: payload.reqId,
             ...outcome

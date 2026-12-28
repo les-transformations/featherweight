@@ -244,6 +244,14 @@ for a document with nothing to outline; `report=1` for the result card).
 
 ## Fonts & fallback
 
+- [ ] Selecting pages with a Google font that is not in the checked list (e.g. Caveat): the
+      Export button reads "Getting fonts… n of m" for a moment, then turns on
+- [ ] Selecting pages with a paid font (e.g. Times New Roman): Export is off, the footer names the font and
+      "Fix in Fonts" opens the Fonts tab. Adding the file, or ticking "Use outlines for this font", turns it on.
+      Closing and reopening the plugin forgets the tick
+- [ ] With the internet off, a Google font shows "the download failed" with Try again, and Export is off
+- [ ] The stress test file: pages 4, 5 and 7 have real text (`pdffonts -f 4 -l 7`), the links on page 2 jump to
+      their pages, the QR code and the tiles are crisp in Preview, and "Cut off here" is cut off
 - [ ] A catalog font (e.g. Nanum Gothic) is embedded with no upload needed
 - [ ] A catalog font whose style Figma spells differently ("Semi Bold" vs
       "SemiBold", "Regular Italic" vs "Italic", a "… Variable" family) still

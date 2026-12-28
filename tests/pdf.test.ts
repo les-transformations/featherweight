@@ -1,5 +1,5 @@
 import { t } from '../src/lib/i18n'
-import { PDFDocument, PDFName } from 'pdf-lib'
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -102,6 +102,57 @@ describe('mergePdfs', () => {
     await expect(mergePdfs([], { title: 't', createdAt: CREATED_AT })).rejects.toThrow(
       t('pdf.noParts')
     )
+  })
+})
+
+describe('mergePdfs: links to other pages', () => {
+  const CONTENTS = 'https://www.figma.com/design/KEY/Handbook?node-id=4-62'
+  const WEB = 'https://example.com/?node-id=4-62'
+
+  async function withLinks(links: string[]): Promise<Uint8Array> {
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([595, 842])
+    for (const url of links) {
+      const action = { Type: 'Action', S: 'URI', URI: PDFString.of(url) }
+      const link = { Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 10, 10], A: action }
+      page.node.addAnnot(doc.context.register(doc.context.obj(link)))
+    }
+    return await doc.save()
+  }
+
+  const linksOf = (doc: PDFDocument, page: number): PDFDict[] =>
+    (doc.getPage(page).node.Annots()?.asArray() ?? []).map((ref) =>
+      doc.context.lookup(ref, PDFDict)
+    )
+
+  it('point into the PDF instead of to the Figma website', async () => {
+    const pageLinks = { '4:62': { index: 2, top: 100 } }
+    const parts = [
+      { index: 0, bytes: await withLinks([CONTENTS, WEB]), pageLinks },
+      { index: 1, bytes: await onePage(595, 842, 'B') },
+      { index: 2, bytes: await onePage(595, 842, 'C') }
+    ]
+    const out = await PDFDocument.load(
+      await mergeBytes(parts, { title: 't', createdAt: CREATED_AT })
+    )
+
+    const [toPage, toWeb] = linksOf(out, 0)
+    expect(toPage.has(PDFName.of('A'))).toBe(false)
+    const place = toPage.lookup(PDFName.of('Dest'), PDFArray)
+    expect(place.get(0)).toBe(out.getPage(2).ref)
+    expect(place.get(3).toString()).toBe('742')
+    expect(toWeb.has(PDFName.of('A'))).toBe(true)
+  })
+
+  it('do nothing when that page could not be exported, rather than open Figma', async () => {
+    const pageLinks = { '4:62': { index: 5, top: 0 } }
+    const parts = [{ index: 0, bytes: await withLinks([CONTENTS]), pageLinks }]
+    const out = await PDFDocument.load(
+      await mergeBytes(parts, { title: 't', createdAt: CREATED_AT })
+    )
+    const [link] = linksOf(out, 0)
+    expect(link.has(PDFName.of('A'))).toBe(false)
+    expect(link.has(PDFName.of('Dest'))).toBe(false)
   })
 })
 

@@ -8,6 +8,7 @@ export type ResizeRequest = {
   targetLongEdge: number
   quality: number
   reencodeOpaquePng: boolean
+  enlarge?: number
 }
 
 export type ResizeResult =
@@ -51,9 +52,27 @@ export async function resizeImage(request: ResizeRequest): Promise<ResizeResult>
   let decoded: ImageBitmap | undefined
   try {
     decoded = await decodeImage(bytes)
+    if (request.enlarge !== undefined) return await enlargeDecoded(decoded, request.enlarge)
     return await resizeDecoded(decoded, bytes, targetLongEdge, quality, reencodeOpaquePng)
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+async function enlargeDecoded(bitmap: ImageBitmap, factor: number): Promise<ResizeResult> {
+  try {
+    const width = bitmap.width * factor
+    const height = bitmap.height * factor
+    const canvas = new OffscreenCanvas(width, height)
+    const context = canvas.getContext('2d')
+    if (context === null) throw new Error(t('resize.noContext'))
+    context.imageSmoothingEnabled = false
+    context.drawImage(bitmap, 0, 0, width, height)
+    const blob = await canvas.convertToBlob({ type: 'image/png' })
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    return { ok: true, bytes, mime: 'image/png', width, height, changed: true }
+  } finally {
+    bitmap.close()
   }
 }
 

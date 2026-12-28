@@ -1,14 +1,26 @@
-import { PdfPart, Reason, Settings, TextRunSource, TMP_MARK_KEY, TMP_NODE_NAME } from '../lib/types'
+import { fontKey } from '../lib/fontInventory'
+import {
+  PageTarget,
+  PdfPart,
+  Reason,
+  Settings,
+  TextRunSource,
+  TMP_MARK_KEY,
+  TMP_NODE_NAME
+} from '../lib/types'
 import { withTimeout } from '../lib/withTimeout'
 import { ImageManySender, ImageRequestSender, OriginalSink, shrinkImages } from './images'
 import { ExportableNode, isExportable } from './selection'
 import { isTemporary, markTemporary } from './temporary'
 import {
+  addSamples,
   collectTextNodes,
   detachInstances,
   restoreDetachedText,
   extractText,
+  forgetSamples,
   hideTextGlyphs,
+  pageLinksOf,
   textInReadingOrder,
   screenTextNode,
   TextCandidate
@@ -34,6 +46,10 @@ export type FrameContext = {
     rejected: Array<{ nodeId: string; reason: Reason }>
   }>
   isCancelled: () => boolean
+  /** The pages of this export */
+  order?: readonly string[]
+  /** Fonts the user chose to export as outlines, as fontKey */
+  outlineFonts?: ReadonlySet<string>
 }
 
 export async function exportFrame(
@@ -88,6 +104,7 @@ export async function exportFrame(
       : {
           sources: [] as TextRunSource[],
           leftover: undefined,
+          pageLinks: undefined,
           fallbacks: [] as Array<{ nodeId: string; reason: Reason }>
         }
     if (context.isCancelled()) return cancelledFrame(id, node.name)
@@ -106,6 +123,7 @@ export async function exportFrame(
         bytes,
         text: text.sources,
         ...(text.leftover === undefined ? {} : { leftover: text.leftover }),
+        ...(text.pageLinks === undefined ? {} : { pageLinks: text.pageLinks }),
         stats: {
           imagesProcessed: images.processed,
           imagesCropped: images.cropped,
@@ -161,9 +179,11 @@ async function prepareText(
 ): Promise<{
   sources: TextRunSource[]
   leftover: number[]
+  pageLinks: Record<string, PageTarget>
   fallbacks: Array<{ nodeId: string; reason: Reason }>
 }> {
   const cloneTexts = collectTextNodes(clone)
+  const pageLinks = await pageLinksOf(cloneTexts, context.order ?? [])
   const originalTexts = collectTextNodes(original)
   const originalIds = originalTexts.map((node) => node.id)
 
@@ -174,6 +194,7 @@ async function prepareText(
       return {
         sources: [...known.sources],
         leftover: [...known.leftover],
+        pageLinks,
         fallbacks: [...known.fallbacks]
       }
     }
@@ -202,6 +223,12 @@ async function prepareText(
       continue
     }
 
+    const outlined = chosenOutline(node, context.outlineFonts)
+    if (outlined !== null) {
+      fallbacks.push({ nodeId: reportId, reason: outlined })
+      continue
+    }
+
     const extracted = await extractText(node, clone)
     if ('failed' in extracted) {
       fallbacks.push({ nodeId: reportId, reason: extracted.failed })
@@ -223,9 +250,10 @@ async function prepareText(
         leftover,
         fallbacks
       })
-    return { sources: [], leftover, fallbacks }
+    return { sources: [], leftover, pageLinks, fallbacks }
   }
 
+  await addSamples(candidates.map(({ candidate }) => candidate))
   const verdict = await context.validateText(candidates.map(({ candidate }) => candidate.source))
   fallbacks.push(...verdict.rejected)
 
@@ -235,6 +263,7 @@ async function prepareText(
   for (const { index, candidate } of candidates) {
     if (!approved.has(candidate.source.nodeId)) continue
     hideTextGlyphs(candidate.node)
+    delete candidate.source.sample
     sources.push(candidate.source)
     hidden.push(index)
   }
@@ -249,7 +278,18 @@ async function prepareText(
       leftover,
       fallbacks
     })
-  return { sources, leftover, fallbacks }
+  return { sources, leftover, pageLinks, fallbacks }
+}
+
+function chosenOutline(node: TextNode, fonts: ReadonlySet<string> | undefined): Reason | null {
+  if (fonts === undefined || fonts.size === 0) return null
+  for (const { fontName } of node.getStyledTextSegments(['fontName'])) {
+    if (fonts.has(fontKey(fontName))) {
+      const { family, style } = fontName
+      return { code: 'reject.outlineChosen', params: { family, style } }
+    }
+  }
+  return null
 }
 
 const textPlans = new TextPlanCache()
@@ -257,6 +297,7 @@ const textPlans = new TextPlanCache()
 /** Text decisions are valid only while repeated passes of one export are in progress. */
 export function forgetTextPlans(): void {
   textPlans.clear()
+  forgetSamples()
 }
 
 export function removeLeftoverClones(): number {

@@ -81,6 +81,16 @@ drawings, which made the file bigger.
 - **Screen readers.** PDFs keep the hidden labels that tell a screen reader what to read and in which
   order, links included. Copied text comes out in the right order too. As in Figma's own PDFs, headings
   are not marked as headings and pictures have no description.
+- **Every free Google font.** Any Google font on your pages is downloaded as soon as you select them, about
+  2,000 families in all. Before, it was 60.
+- **No silent outlines.** When a paid or custom font is missing, the plugin names it and Export stays off
+  until you add its file or choose outlines for that font.
+- **Links between pages.** A link to another page of the same export jumps there. Before, it was lost or
+  opened Figma's website.
+- **Crisp small pictures.** QR codes, pixel art and other tiny pictures keep sharp edges when shown large.
+- **Hidden text stays hidden.** Text cut off by its frame, or cut short with "…", looks the same as in Figma.
+- **One problem, one text box.** A text box that can't become real text no longer takes the rest of the
+  page with it.
 - **Suraasa's details on every PDF.** Author is "Creatives at Suraasa", content creator is "Suraasa", and
   encoding software is "Featherweight" with its version. The title is the document name, and the
   language is set to English.
@@ -88,27 +98,38 @@ drawings, which made the file bigger.
 
 ## Fonts
 
-60 open-licence families are downloaded and embedded automatically, including Inter, Roboto, Open
-Sans, Montserrat, Lato and Poppins.
+**Free Google fonts** are downloaded for you, along with Inter and Pretendard. There is nothing to set up.
 
-For any other font, open the **Fonts** tab and add its TTF or OTF file once, or pick the folder your
-fonts are in. Variable fonts don't work, so use the separate file for each weight. Check that the
-font's licence allows embedding in documents.
+**Any other font**, such as Times New Roman, needs its file once. Figma doesn't give font files to plugins.
+Until the plugin has it, Export stays off. In the **Fonts** tab you can:
 
-A font is never swapped for another one. If it can't be embedded, that text stays as a drawing and
-looks the same as in Figma.
+- add its TTF or OTF file, or pick the folder your fonts are in. On a Mac, Times New Roman is in
+  `/System/Library/Fonts/Supplemental`
+- or tick **Use outlines for this font**. The text then goes into the PDF as a drawing. This choice lasts
+  until you close the plugin
+
+Variable font files don't work, so use the separate file for each weight. Check that the font's licence
+allows embedding in documents.
+
+A font is never swapped for another one. The plugin also compares the letters of each font file with the
+ones Figma draws, and keeps the text as a drawing when they differ. This can happen with fonts that change
+shape with their size, such as DM Sans in very small or large text.
 
 ## What still exports as drawings
 
-These look right in the PDF, but they add to the file size and can't be searched. The Result tab lists
-them, and clicking one selects it in Figma.
+These look right in the PDF, but they add to the file size. You can still search for most of this text,
+because Figma adds a hidden copy of it, but some letters may be missing when you copy it. The Result tab
+lists it all, and clicking a line selects the text in Figma.
 
 - Rotated or flipped text, and text on a path
 - Text with a gradient or image fill, an outline, a shadow or a blur
 - Strikethrough, and underlines with a custom style, position, thickness or colour
 - Superscript and subscript
 - Text in a mask, with a blend mode, inside a see-through layer, or cut off by its frame
-- Text in a font the plugin can't get
+- Text cut short with "…"
+- Arabic, Hebrew, Hindi, Tamil, Thai and other scripts whose letters join or change shape
+- Emoji, and fonts whose letters have several colours
+- Text in a font you chose outlines for
 - Numbered lists whose numbers the plugin can't read for certain
 
 ## Privacy
@@ -128,6 +149,8 @@ npm run lint      # eslint and prettier
 npm run build     # production build
 npm run package   # after a build: make the release zip in dist/
 ```
+
+`node tools/google-fonts.mjs` updates the list of Google fonts.
 
 To try a local build, import the `manifest.json` that `npm run build` creates in this folder.
 
@@ -151,7 +174,8 @@ Built with [pdf-lib](https://github.com/Hopding/pdf-lib),
 [fontkit](https://github.com/foliojs/fontkit) and
 [create-figma-plugin](https://github.com/yuanqing/create-figma-plugin), all MIT.
 
-The automatic fonts are all under the SIL Open Font License 1.1. They come from
+The automatic fonts are all free to use and embed, nearly all of them under the SIL Open Font License 1.1.
+They come from
 [Google Fonts](https://github.com/google/fonts),
 [Expo Google Fonts](https://github.com/expo/google-fonts), [Inter](https://github.com/rsms/inter),
 [Pretendard](https://github.com/orioncactus/pretendard) and

@@ -1,4 +1,5 @@
 import { catalogEntry } from './fontCatalog'
+import { needsShaping } from './shaping'
 import { FontRef } from './types'
 
 export const FALLBACK_CHAIN: readonly string[] = ['Inter', 'Pretendard Variable', 'Pretendard JP']
@@ -8,6 +9,11 @@ export function fallbackFontsFor(style: string): FontRef[] {
     const same = { family, style }
     return catalogEntry(same) !== undefined ? same : { family, style: 'Regular' }
   })
+}
+
+/** Emoji and joined scripts are in none of the fonts above, so there is no need to download them to find out */
+export function fallbackCouldHave(codePoints: readonly number[]): boolean {
+  return codePoints.every((point) => point < 0x1f000 && !needsShaping(String.fromCodePoint(point)))
 }
 
 export type RunChunk = { text: string; fallback: boolean }

@@ -121,7 +121,7 @@ const FIXTURE = {
       italic: false,
       nodeCount: 128,
       charCount: 18901,
-      nodeIds: []
+      nodeIds: ['1:1']
     },
     {
       family: 'Pretendard Variable',
@@ -130,7 +130,7 @@ const FIXTURE = {
       italic: false,
       nodeCount: 21,
       charCount: 718,
-      nodeIds: []
+      nodeIds: ['1:1']
     },
     {
       family: 'Pretendard Variable',
@@ -139,7 +139,7 @@ const FIXTURE = {
       italic: false,
       nodeCount: 30,
       charCount: 695,
-      nodeIds: []
+      nodeIds: ['1:1']
     },
     {
       family: 'Pretendard Variable',
@@ -148,7 +148,7 @@ const FIXTURE = {
       italic: false,
       nodeCount: 16,
       charCount: 261,
-      nodeIds: []
+      nodeIds: ['1:1']
     },
     {
       family: 'Nexa',

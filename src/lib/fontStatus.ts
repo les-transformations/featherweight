@@ -32,55 +32,9 @@ export function storedFileProblem(font: StoredFont): StoredFileProblem | null {
   return null
 }
 
-export function uploadedProblems(
-  fonts: readonly FontUsage[],
-  stored: readonly StoredFont[]
-): Array<{ font: StoredFont; problem: StoredFileProblem }> {
-  const out: Array<{ font: StoredFont; problem: StoredFileProblem }> = []
-  for (const usage of fonts) {
-    const availability = availabilityOf(usage, stored)
-    if (availability.kind !== 'uploaded') continue
-    const problem = storedFileProblem(availability.font)
-    if (problem !== null) out.push({ font: availability.font, problem })
-  }
-  return out
-}
-
 export function missingFonts(
   fonts: readonly FontUsage[],
   stored: readonly StoredFont[]
 ): FontUsage[] {
   return fonts.filter((font) => availabilityOf(font, stored).kind === 'missing')
-}
-
-export type FontReadiness = {
-  total: number
-  missing: FontUsage[]
-  missingTexts: number
-  anyUploaded: boolean
-  families: string[]
-}
-
-export function fontReadiness(
-  fonts: readonly FontUsage[],
-  stored: readonly StoredFont[]
-): FontReadiness {
-  const missing: FontUsage[] = []
-  let anyUploaded = false
-  const families: string[] = []
-
-  for (const font of fonts) {
-    const state = availabilityOf(font, stored)
-    if (state.kind === 'missing') missing.push(font)
-    if (state.kind === 'uploaded') anyUploaded = true
-    if (!families.includes(font.family)) families.push(font.family)
-  }
-
-  return {
-    total: fonts.length,
-    missing,
-    missingTexts: new Set(missing.flatMap((font) => font.nodeIds)).size,
-    anyUploaded,
-    families
-  }
 }

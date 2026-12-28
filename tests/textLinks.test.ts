@@ -39,6 +39,14 @@ describe('linkSpansForRun', () => {
     expect(second.spans).toEqual([{ start: 0, end: 2, url: 'https://y.io' }])
   })
 
+  it('marks links to other layers, which carry an id instead of an address', () => {
+    const linked = { ...segment(8, 12, null), hyperlink: { type: 'NODE' as const, value: '4:62' } }
+    const segments = [segment(0, 8, null), linked, segment(12, 24, null)]
+    expect(linkSpansForRun(characters, 0, 'See our site', segments).spans).toEqual([
+      { start: 8, end: 12, url: '4:62', node: true }
+    ])
+  })
+
   it('joins segments with the same URL split by weight', () => {
     const segments = [segment(0, 4, 'https://z.io'), segment(4, 8, 'https://z.io')]
     expect(linkSpansForRun(characters, 0, 'See our ', segments).spans).toEqual([

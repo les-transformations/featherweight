@@ -6,6 +6,7 @@ type Pending = {
   resolve: (value: unknown) => void
   reject: (error: Error) => void
   timer: ReturnType<typeof setTimeout>
+  restart: () => ReturnType<typeof setTimeout>
 }
 
 const pending = new Map<string, Pending>()
@@ -18,17 +19,27 @@ export function nextRequestId(prefix: string): string {
 
 export function awaitResponse<T>(reqId: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pending.delete(reqId)
-      reject(new Error(t('bridge.timeout', { seconds: Math.round(timeoutMs / 1000), reqId })))
-    }, timeoutMs)
+    const restart = (): ReturnType<typeof setTimeout> =>
+      setTimeout(() => {
+        pending.delete(reqId)
+        reject(new Error(t('bridge.timeout', { seconds: Math.round(timeoutMs / 1000), reqId })))
+      }, timeoutMs)
 
     pending.set(reqId, {
       resolve: resolve as (value: unknown) => void,
       reject,
-      timer
+      timer: restart(),
+      restart
     })
   })
+}
+
+/** The other side is still at work, so the wait starts over */
+export function keepWaiting(reqId: string): void {
+  const found = pending.get(reqId)
+  if (found === undefined) return
+  clearTimeout(found.timer)
+  found.timer = found.restart()
 }
 
 export function settleResponse(reqId: string, value: unknown): void {

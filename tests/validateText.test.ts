@@ -1,5 +1,5 @@
 import { JSDOM } from 'jsdom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { probes } = vi.hoisted(() => ({ probes: new Map<string, unknown>() }))
 vi.mock('../src/ui/fontSource', () => ({
@@ -10,11 +10,20 @@ vi.mock('../src/ui/fontSource', () => ({
 }))
 
 import { TextRunSource, TextSegment } from '../src/lib/types'
-import { validateSources } from '../src/ui/validateText'
+import { forgetLooks, validateSources } from '../src/ui/validateText'
 import { probeOf, sourceOf } from './fixtures/listNumbers'
 
 const parseXml = (svg: string): Document =>
   new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document
+
+/** Every letter is a block as wide as its advance and 700 high */
+const box = (width: number, height = 700) => [
+  { command: 'moveTo', args: [0, 0] },
+  { command: 'lineTo', args: [width, 0] },
+  { command: 'lineTo', args: [width, height] },
+  { command: 'lineTo', args: [0, height] },
+  { command: 'closePath', args: [] }
+]
 
 function fakeProbe(advance: number) {
   return {
@@ -22,8 +31,12 @@ function fakeProbe(advance: number) {
     layout: (text: string) => {
       const chars = [...text]
       return {
-        glyphs: chars.map(() => ({ bbox: { minX: 0, maxX: advance } })),
-        positions: chars.map(() => ({ xAdvance: advance, xOffset: 0 }))
+        glyphs: chars.map(() => ({
+          advanceWidth: advance,
+          bbox: { minX: 0, maxX: advance },
+          path: { commands: box(advance) }
+        })),
+        positions: chars.map(() => ({ xAdvance: advance, xOffset: 0, yOffset: 0 }))
       }
     }
   }
@@ -123,5 +136,77 @@ describe('validateSources: list numbers', () => {
     const outcome = await validateSources([list, unread], [], undefined, parseXml)
     expect(outcome.eligible).toEqual(['inter-bold-long'])
     expect(outcome.rejected).toEqual([{ nodeId: 'unread', reason: { code: 'reject.listNumber' } }])
+  })
+})
+
+describe('validateSources: one bad layer', () => {
+  beforeEach(forgetLooks)
+
+  it('leaves the other layers of the page alone when a font file goes wrong', async () => {
+    probes.set('Fine Regular', fakeProbe(600))
+    probes.set('Broken Regular', {
+      ...fakeProbe(600),
+      layout: () => {
+        throw new RangeError('Offset is outside the bounds of the DataView')
+      }
+    })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const outcome = await validateSources(
+      [source('a', 'Fine', 30), source('b', 'Broken', 30), source('c', 'Fine')],
+      [],
+      undefined,
+      parseXml
+    )
+    warn.mockRestore()
+    expect(outcome.eligible).toEqual(['a', 'c'])
+    expect(outcome.rejected).toEqual([{ nodeId: 'b', reason: { code: 'reject.failed' } }])
+  })
+
+  it('keeps text drawn when Figma cut it short with an ellipsis', async () => {
+    probes.set('Fine Regular', fakeProbe(600))
+    const short = {
+      ...source('a', 'Fine'),
+      characters: 'ABCDE and the rest',
+      truncates: true as const
+    }
+    const whole = { ...source('b', 'Fine'), truncates: true as const }
+    const outcome = await validateSources([short, whole], [], undefined, parseXml)
+    expect(outcome.eligible).toEqual(['b'])
+    expect(outcome.rejected).toEqual([{ nodeId: 'a', reason: { code: 'reject.cutShort' } }])
+  })
+})
+
+describe('validateSources: letters that look different', () => {
+  beforeEach(forgetLooks)
+
+  /** ABCDE as Figma would draw it with letters of this height, in thousandths of the font size */
+  const drawing = (height: number): string =>
+    `<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 10H30V${10 - height / 100}H0V10Z" fill="black"/></svg>`
+  const looks = ['Drawn|Regular|10']
+
+  it('passes when the font file draws the same letters', async () => {
+    probes.set('Drawn Regular', fakeProbe(600))
+    const sample = { ...source('a', 'Drawn', 30), looks, sample: drawing(700) }
+    const outcome = await validateSources([sample], [], undefined, parseXml)
+    expect(outcome.eligible).toEqual(['a'])
+  })
+
+  it('outlines every layer with that font and size when they differ, even at the same width', async () => {
+    probes.set('Drawn Regular', fakeProbe(600))
+    const outcome = await validateSources(
+      [
+        { ...source('a', 'Drawn', 30), looks },
+        { ...source('b', 'Drawn', 30), looks, sample: drawing(650) },
+        { ...source('c', 'Drawn', 30), looks: ['Drawn|Regular|12'] }
+      ],
+      [],
+      undefined,
+      parseXml
+    )
+    expect(outcome.eligible).toEqual(['c'])
+    expect(outcome.rejected[0].reason).toEqual({
+      code: 'font.looksDifferent',
+      params: { family: 'Drawn', style: 'Regular' }
+    })
   })
 })

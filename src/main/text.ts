@@ -1,6 +1,7 @@
 import { arrange } from '../lib/readingOrder'
 import { transformScale } from '../lib/imageTarget'
-import { FontRef, Reason, TextRunSource, TextSegment } from '../lib/types'
+import { needsShaping } from '../lib/shaping'
+import { FontRef, PageTarget, Reason, TextRunSource, TextSegment } from '../lib/types'
 import { withTimeout } from '../lib/withTimeout'
 
 const SVG_TIMEOUT_MS = 15_000
@@ -25,6 +26,8 @@ export function screenTextNode(
   if (node.visible === false) return { ok: false, reason: { code: 'reject.hidden' } }
   if (node.characters === '') return { ok: false, reason: { code: 'reject.empty' } }
   if (!isAxisAligned(node)) return { ok: false, reason: { code: 'reject.rotated' } }
+  // Joined letters, vowel signs and right-to-left lines: Figma's drawing is right, ours could be wrong
+  if (needsShaping(node.characters)) return { ok: false, reason: { code: 'reject.script' } }
 
   // A layer with several colours is fine as long as every one of them is a plain solid: the SVG carries
   // a fill per run and drawRun paints each run with its own.
@@ -109,6 +112,32 @@ function contains(outer: Box, inner: Box, tolerance = 0.5): boolean {
   )
 }
 
+/**
+ * absoluteRenderBounds stops at the edge of a clipping frame, so cut-off text looks as if it just fits.
+ * It is cut off when its ink reaches that edge and the layer, or the lines spilling out of it, go on past it.
+ */
+function isCutOff(node: TextNode, frame: Box, near = 0.5): boolean {
+  const ink = node.absoluteRenderBounds
+  const box = node.absoluteBoundingBox
+  if (ink === null || box === null) return false
+  const spills = node.textAutoResize === 'NONE'
+  const sides = [
+    { gap: ink.x - frame.x, past: frame.x - box.x, spills: false },
+    { gap: ink.y - frame.y, past: frame.y - box.y, spills },
+    {
+      gap: frame.x + frame.width - ink.x - ink.width,
+      past: box.x + box.width - frame.x - frame.width,
+      spills: false
+    },
+    {
+      gap: frame.y + frame.height - ink.y - ink.height,
+      past: box.y + box.height - frame.y - frame.height,
+      spills
+    }
+  ]
+  return sides.some((side) => side.gap <= near && (side.past > near || side.spills))
+}
+
 function screenAncestors(node: TextNode, root: BaseNode | undefined): Reason | null {
   const box = node.absoluteRenderBounds ?? node.absoluteBoundingBox
   for (let parent = node.parent; parent !== null && parent !== root; parent = parent.parent) {
@@ -134,7 +163,9 @@ function screenAncestors(node: TextNode, root: BaseNode | undefined): Reason | n
     }
     if ('clipsContent' in parent && parent.clipsContent === true && box !== null) {
       const frame = parent.absoluteBoundingBox
-      if (frame !== null && !contains(frame, box)) return { code: 'reject.clipped' }
+      if (frame !== null && (!contains(frame, box) || isCutOff(node, frame))) {
+        return { code: 'reject.clipped' }
+      }
     }
   }
   return null
@@ -182,9 +213,9 @@ export async function extractText(
       indentation: segment.indentation ?? 0,
       textCase: String(segment.textCase),
       hyperlink:
-        segment.hyperlink !== null && segment.hyperlink.type === 'URL'
-          ? { type: 'URL', value: segment.hyperlink.value ?? '' }
-          : null,
+        segment.hyperlink === null
+          ? null
+          : { type: segment.hyperlink.type, value: segment.hyperlink.value ?? '' },
       features: Object.fromEntries(
         Object.entries(segment.openTypeFeatures ?? {}).map(([tag, enabled]) => [
           tag.toLowerCase(),
@@ -220,6 +251,8 @@ export async function extractText(
         characters: node.characters,
         svg,
         ...(outline === undefined ? {} : { outline }),
+        ...(node.textTruncation === 'ENDING' ? { truncates: true as const } : {}),
+        looks: [...new Set(styled.map(lookOf))],
         offset: { x: box.x - frameBox.x, y: box.y - frameBox.y },
         segments,
         ...(inkWidth === undefined ? {} : { inkWidth })
@@ -233,6 +266,95 @@ export async function extractText(
       }
     }
   }
+}
+
+function lookOf({ fontName, fontSize }: Pick<StyledTextSegment, 'fontName' | 'fontSize'>): string {
+  // Not in Figma's typings, but there for variable fonts
+  const axes = (fontName as { variationSettings?: Record<string, number> }).variationSettings ?? {}
+  const settings = Object.entries(axes)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([axis, value]) => `${axis}${value}`)
+  return [fontName.family, fontName.style, fontSize, ...settings].join('|')
+}
+
+const SAMPLE_LETTERS = { min: 2, max: 1500 }
+const sampled = new Set<string>()
+
+export function forgetSamples(): void {
+  sampled.clear()
+}
+
+/**
+ * Adds Figma's own drawing to a few layers, so that every font and size on the page can be compared once with
+ * the font file. A font can have the right name and still be another version, or be set for another size.
+ */
+export async function addSamples(candidates: readonly TextCandidate[]): Promise<void> {
+  const useful = candidates
+    .filter(({ source: { segments, characters, truncates } }) => {
+      const length = characters.trim().length
+      return (
+        truncates !== true &&
+        length >= SAMPLE_LETTERS.min &&
+        length <= SAMPLE_LETTERS.max &&
+        segments.every(({ textDecoration, listType }) => {
+          return textDecoration === 'NONE' && listType === 'NONE'
+        })
+      )
+    })
+    .sort(
+      (a, b) =>
+        (a.source.looks?.length ?? 0) - (b.source.looks?.length ?? 0) ||
+        a.source.characters.length - b.source.characters.length
+    )
+  for (const { node, source } of useful) {
+    const looks = source.looks ?? []
+    if (looks.every((look) => sampled.has(look))) continue
+    try {
+      source.sample = await withTimeout(
+        node.exportAsync({ format: 'SVG_STRING', svgOutlineText: true, useAbsoluteBounds: true }),
+        SVG_TIMEOUT_MS,
+        node.name
+      )
+      for (const look of looks) sampled.add(look)
+    } catch {
+      // Without a drawing there is no comparison, only the check of the width
+    }
+  }
+}
+
+/** Where the links between pages lead. A link to something outside the export is left out */
+export async function pageLinksOf(
+  texts: readonly TextNode[],
+  order: readonly string[]
+): Promise<Record<string, PageTarget>> {
+  const out: Record<string, PageTarget> = {}
+  for (const text of texts) {
+    const link = text.hyperlink
+    if (link === null) continue
+    const links =
+      link === figma.mixed
+        ? text.getStyledTextSegments(['hyperlink']).map((segment) => segment.hyperlink)
+        : [link]
+    for (const target of links) {
+      if (target?.type !== 'NODE' || target.value in out) continue
+      const place = await placeOf(target.value, order)
+      if (place !== null) out[target.value] = place
+    }
+  }
+  return out
+}
+
+async function placeOf(id: string, order: readonly string[]): Promise<PageTarget | null> {
+  const target = await figma.getNodeByIdAsync(id)
+  for (let node = target; node !== null; node = node.parent) {
+    const index = order.indexOf(node.id)
+    if (index === -1) continue
+    const from = 'absoluteBoundingBox' in node ? node.absoluteBoundingBox : null
+    const to =
+      target !== null && 'absoluteBoundingBox' in target ? target.absoluteBoundingBox : null
+    return { index, top: from === null || to === null ? 0 : Math.max(0, to.y - from.y) }
+  }
+  return null
 }
 
 const SEGMENT_FIELDS = [

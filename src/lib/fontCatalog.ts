@@ -1,4 +1,5 @@
 import { normalizeName, staticFamily } from './fontFolder'
+import { googleFont } from './googleFonts'
 import { FontRef } from './types'
 
 export type SourceId = 'pretendard' | 'pretendard-jp' | 'google-fonts' | 'spoqa' | 'expo' | 'inter'
@@ -1173,8 +1174,23 @@ for (const entry of CATALOG) {
 export function catalogEntry(ref: FontRef): CatalogEntry | undefined {
   return (
     byExact.get(`${ref.family}|${ref.style}`) ??
-    byNormalized.get(looseCatalogKey(ref.family, ref.style))
+    byNormalized.get(looseCatalogKey(ref.family, ref.style)) ??
+    fromGoogle(ref)
   )
+}
+
+/** The rest of Google Fonts, which is not checked file by file like the list above */
+function fromGoogle(ref: FontRef): CatalogEntry | undefined {
+  const found = googleFont(ref)
+  if (found === undefined) return undefined
+  return {
+    family: ref.family,
+    style: ref.style,
+    ...found,
+    license: `${ref.family} · Google Fonts`,
+    source: 'expo',
+    hangul: false
+  }
 }
 
 export function outsideCatalog(refs: readonly FontRef[]): FontRef[] {

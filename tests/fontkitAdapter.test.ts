@@ -2,14 +2,35 @@ import { describe, expect, it, vi } from 'vitest'
 
 const { encode } = vi.hoisted(() => ({ encode: vi.fn<() => Uint8Array>() }))
 vi.mock('fontkit', () => ({
-  create: () => ({
-    familyName: 'Fake',
-    createSubset: () => ({ includeGlyph: () => 0, encode })
-  })
+  create: (bytes: Uint8Array) =>
+    bytes[0] === SPACE_IS_LAST
+      ? spaceIsLast()
+      : { familyName: 'Fake', createSubset: () => ({ includeGlyph: () => 0, encode }) }
 }))
 
+const SPACE_IS_LAST = 9
+
+/** A font file where the space comes last and has no outline, like IBM Plex Mono */
+function spaceIsLast(): unknown {
+  const font = {
+    directory: { tables: { glyf: {} } },
+    loca: { offsets: [0, 40, 40] },
+    getGlyph: (id: number) => new Glyph(id)
+  }
+  class Glyph {
+    _font = font
+    constructor(readonly id: number) {}
+    _getCBox(): unknown {
+      if (this._font.loca.offsets[this.id] >= 40)
+        throw new RangeError('Offset is outside the bounds')
+      return { minX: 5 }
+    }
+  }
+  return font
+}
+
 import { FACTS_VERSION } from '../src/lib/types'
-import { factsOf, pdfLibFontkit } from '../src/ui/fontkitAdapter'
+import { createProbe, factsOf, pdfLibFontkit } from '../src/ui/fontkitAdapter'
 
 type Stream = { on: (event: string, callback: (payload: unknown) => void) => Stream }
 type FontLike = { createSubset: () => { encodeStream: () => Stream } }
@@ -139,5 +160,15 @@ describe('factsOf: version of the facts (read)', () => {
     expect(bare.read).toBe(FACTS_VERSION)
     expect(bare.embedding).toBeUndefined()
     expect(bare.version).toBeUndefined()
+  })
+})
+
+describe('createProbe', () => {
+  it('can measure a space that is the last glyph of the file', () => {
+    const probe = createProbe(new Uint8Array([SPACE_IS_LAST]))
+    const boxOf = (id: number): unknown =>
+      (probe.getGlyph(id) as unknown as { _getCBox: () => unknown })._getCBox()
+    expect(boxOf(0)).toEqual({ minX: 5 })
+    expect(boxOf(1)).toMatchObject({ minX: 0, maxX: 0 })
   })
 })

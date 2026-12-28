@@ -2,7 +2,8 @@ import { Muted, Text, VerticalSpace } from '@create-figma-plugin/ui'
 import { Fragment, JSX } from 'preact'
 
 import { t } from '../lib/i18n'
-import { EditorKind, FontUsage, FrameItem, Preflight, Settings, StoredFont } from '../lib/types'
+import { FontStop } from '../lib/fontStops'
+import { EditorKind, FontUsage, FrameItem, Preflight, Settings } from '../lib/types'
 import { PageStrip } from './PageStrip'
 import { PresetBar } from './PresetBar'
 import { StatusList } from './StatusList'
@@ -15,8 +16,8 @@ type Props = {
   items: FrameItem[]
   order: FrameOrder
   preflight: Preflight | null
-  fonts: FontUsage[]
-  storedFonts: StoredFont[]
+  needed: FontUsage[]
+  stops: FontStop[]
   settings: Settings
   editor: EditorKind
   disabled: boolean
@@ -28,8 +29,8 @@ export function MainScreen({
   items,
   order,
   preflight,
-  fonts,
-  storedFonts,
+  needed,
+  stops,
   settings,
   editor,
   disabled,
@@ -73,8 +74,8 @@ export function MainScreen({
           <StatusList
             items={order.visible}
             preflight={preflight}
-            fonts={fonts}
-            storedFonts={storedFonts}
+            needed={needed}
+            stops={stops}
             settings={settings}
             editor={editor}
             onGo={onOpen}

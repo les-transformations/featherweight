@@ -1,21 +1,29 @@
 import { t } from '../lib/i18n'
-import { Reason } from '../lib/types'
+import { PageTarget, Reason } from '../lib/types'
 import {
   PDFArray,
   PDFDict,
   PDFDocument,
+  PDFHexString,
   PDFName,
   PDFNumber,
   PDFPage,
   PDFRawStream,
-  PDFStream
+  PDFRef,
+  PDFStream,
+  PDFString
 } from 'pdf-lib'
 
 import { PLUGIN_VERSION } from './buildInfo'
 import { PageTags, tagsFromFigma, writeTags } from './pdfTags'
-import { DrawResult, DrawSubstitution } from './textLayer'
+import { DrawResult, DrawSubstitution, PageJump } from './textLayer'
 
-export type MergePart = { index: number; bytes: Uint8Array; leftover?: readonly number[] }
+export type MergePart = {
+  index: number
+  bytes: Uint8Array
+  leftover?: readonly number[]
+  pageLinks?: Readonly<Record<string, PageTarget>>
+}
 
 export type MergeMeta = {
   title: string
@@ -72,6 +80,8 @@ export async function mergePdfs(
   const textFallbacks: Array<{ nodeId: string; reason: Reason }> = []
   const textSubstitutions: DrawSubstitution[] = []
   const tagged: Array<{ page: PDFPage; tags: PageTags }> = []
+  const pageOf = new Map<number, PDFPage>()
+  const jumps: PageJump[] = []
 
   for (const part of ordered) {
     const source = await PDFDocument.load(part.bytes)
@@ -80,15 +90,19 @@ export async function mergePdfs(
       out.addPage(page)
       const tags = tagsFromFigma(source, source.getPage(index), page, part.leftover)
       if (tags !== null) tagged.push({ page, tags })
+      if (index === 0) pageOf.set(part.index, page)
+      jumps.push(...figmaJumps(page, part.pageLinks))
       if (meta.drawText === undefined) continue
       if (index > 0) continue
       const drawn = await meta.drawText(out, page, part.index, tags ?? undefined)
       textDrawn += drawn.drawn
       textFallbacks.push(...drawn.fallbacks)
       textSubstitutions.push(...drawn.substitutions)
+      jumps.push(...(drawn.jumps ?? []))
     }
   }
 
+  for (const jump of jumps) pointToPage(out, jump, pageOf)
   if (tagged.length === out.getPageCount()) writeTags(out, tagged)
 
   out.setTitle(meta.title, { showInWindowTitleBar: true })
@@ -108,6 +122,49 @@ export async function mergePdfs(
     textSubstitutions,
     ...contents
   }
+}
+
+/** Figma turns a link to another page into a link to its own website, which readers can't open */
+function figmaJumps(
+  page: PDFPage,
+  pageLinks: Readonly<Record<string, PageTarget>> | undefined
+): PageJump[] {
+  if (pageLinks === undefined || Object.keys(pageLinks).length === 0) return []
+  const jumps: PageJump[] = []
+  for (const annotation of page.node.Annots()?.asArray() ?? []) {
+    if (!(annotation instanceof PDFRef)) continue
+    const action = page.doc.context.lookupMaybe(annotation, PDFDict)?.lookupMaybe(NAMES.A, PDFDict)
+    const uri = action?.lookup(NAMES.URI)
+    if (!(uri instanceof PDFString || uri instanceof PDFHexString)) continue
+    const [, id] = /^https:\/\/www\.figma\.com\/.*[?&]node-id=([^&#]+)/.exec(uri.decodeText()) ?? []
+    const target =
+      id === undefined ? undefined : pageLinks[decodeURIComponent(id).replace(/-/g, ':')]
+    if (target !== undefined) jumps.push({ annotation, target })
+  }
+  return jumps
+}
+
+function pointToPage(
+  document: PDFDocument,
+  { annotation, target }: PageJump,
+  pageOf: ReadonlyMap<number, PDFPage>
+): void {
+  const link = document.context.lookup(annotation, PDFDict)
+  const page = pageOf.get(target.index)
+  link.delete(NAMES.A)
+  // A page that could not be exported leaves a link that does nothing
+  if (page === undefined) return
+  const top = Math.max(0, page.getHeight() - target.top)
+  link.set(NAMES.Dest, document.context.obj([page.ref, 'XYZ', null, top, null]))
+  const number = document.getPages().indexOf(page) + 1
+  link.set(NAMES.Contents, PDFHexString.fromText(t('pdf.toPage', { page: number })))
+}
+
+const NAMES = {
+  A: PDFName.of('A'),
+  URI: PDFName.of('URI'),
+  Dest: PDFName.of('Dest'),
+  Contents: PDFName.of('Contents')
 }
 
 function measurePdf(document: PDFDocument, ownImageSizes?: ReadonlySet<string>): PdfContents {

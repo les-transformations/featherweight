@@ -1,7 +1,8 @@
 import { isIgnorable } from './ignorable'
 import { TextSegment } from './types'
 
-export type LinkSpan = { start: number; end: number; url: string }
+/** `url` is the id of a layer when `node` is set */
+export type LinkSpan = { start: number; end: number; url: string; node?: true }
 
 export function locateRun(
   characters: string,
@@ -46,14 +47,15 @@ export function linkSpansForRun(
 
   const spans: LinkSpan[] = []
   for (const segment of segments) {
-    const url = segment.hyperlink?.type === 'URL' ? segment.hyperlink.value : ''
+    const url = segment.hyperlink?.value ?? ''
     if (url === '') continue
+    const node = segment.hyperlink?.type === 'NODE'
     const start = toRun(Math.max(segment.start, at))
     const end = toRun(Math.min(segment.end, runEnd))
     if (end <= start) continue
     const last = spans[spans.length - 1]
     if (last !== undefined && last.url === url && last.end === start) last.end = end
-    else spans.push({ start, end, url })
+    else spans.push({ start, end, url, ...(node ? { node } : {}) })
   }
   return { spans, next: runEnd }
 }

@@ -4,15 +4,16 @@ import { Component, ComponentChildren, Fragment, JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import { suggestFileName } from '../lib/fileName'
-import { fontReadiness, uploadedProblems } from '../lib/fontStatus'
+import { fontStops, neededFonts } from '../lib/fontStops'
 import { MessageKey, t } from '../lib/i18n'
 import { outlinedTexts } from '../lib/preflight'
 import { DEFAULT_SETTINGS, FrameThumbsRequestHandler } from '../lib/types'
 import { PLUGIN_VERSION } from './buildInfo'
-import { ExportFooter } from './ExportFooter'
+import { ExportFooter, ExportHold } from './ExportFooter'
 import { FontFamilyPage } from './FontFamilyPage'
 import { FontPanel } from './FontPanel'
 import { FontStoragePage } from './FontStoragePage'
+import { FontStops } from './FontStops'
 import { FramesScreen } from './FramesScreen'
 import { ImagesPanel } from './ImagesPanel'
 import { MainScreen } from './MainScreen'
@@ -24,6 +25,7 @@ import { ScreenHeader } from './Screen'
 import { TabBar, TabId, TAB_IDS } from './TabBar'
 import { TextScreen } from './TextScreen'
 import { useExport } from './useExport'
+import { useFontDownloads } from './useFontDownloads'
 import { useFrameOrder } from './useFrameOrder'
 import { useMainState } from './useMainState'
 
@@ -108,10 +110,24 @@ function AppBody(): JSX.Element {
   const orderDisabled = knowsSelection && items.length < 2
   const disabledTabs: TabId[] = orderDisabled ? ['order'] : []
 
-  const readiness = fontReadiness(fonts, storedFonts)
-  const fontProblem =
-    readiness.missing.length > 0 || uploadedProblems(fonts, storedFonts).length > 0
-  const problemTabs: TabId[] = fontProblem ? ['fonts'] : []
+  // Kept only while the plugin is open, so that nobody gets outlines they did not ask for this time
+  const [outlinedFamilies, setOutlinedFamilies] = useState<ReadonlySet<string>>(new Set())
+  const needed = settings.embedText ? neededFonts(fonts, preflight?.textRejects ?? []) : []
+  const downloads = useFontDownloads(needed, preflight !== null)
+  const stops = fontStops(needed, storedFonts, downloads.failed, outlinedFamilies)
+  const open = stops.filter((stop) => !stop.outlined)
+  const outlineFonts = stops.filter((stop) => stop.outlined).flatMap((stop) => stop.fonts)
+  const problemTabs: TabId[] = open.length > 0 ? ['fonts'] : []
+  const hold: ExportHold =
+    open.length > 0
+      ? { kind: 'fonts', first: open[0].family, rest: open.length - 1 }
+      : downloads.waiting > 0
+        ? {
+            kind: 'downloads',
+            ready: downloads.total - downloads.waiting,
+            total: downloads.total
+          }
+        : null
 
   useEffect(() => {
     if (orderDisabled && tab === 'order') setTab('start')
@@ -152,15 +168,16 @@ function AppBody(): JSX.Element {
 
   function handleExport(): void {
     setFirstPage(order.visible[0]?.thumb)
-    exporter.start(
-      order.visible.map((item) => item.id),
+    exporter.start({
+      order: order.visible.map((item) => item.id),
       settings,
-      suggestFileName(
+      fileName: suggestFileName(
         order.visible.map((item) => item.name),
         main.docName,
         new Date()
-      )
-    )
+      ),
+      outlineFonts: outlineFonts.map(({ family, style }) => ({ family, style }))
+    })
   }
 
   return (
@@ -176,7 +193,7 @@ function AppBody(): JSX.Element {
 
       <div class="appScroll">
         {subpage === 'outline' ? (
-          <TextScreen rejects={outlinedTexts(preflight?.textRejects ?? [], fonts, storedFonts)} />
+          <TextScreen rejects={outlinedTexts(preflight?.textRejects ?? [], outlineFonts)} />
         ) : null}
 
         {subpage === 'extracted' ? (
@@ -204,8 +221,8 @@ function AppBody(): JSX.Element {
                 items={items}
                 order={order}
                 preflight={preflight}
-                fonts={fonts}
-                storedFonts={storedFonts}
+                needed={needed}
+                stops={stops}
                 settings={settings}
                 editor={main.editor}
                 disabled={exporter.busy}
@@ -225,6 +242,24 @@ function AppBody(): JSX.Element {
             {tab === 'fonts' ? (
               <FontPanel
                 fonts={fonts}
+                needed={needed}
+                outlined={outlinedFamilies}
+                top={
+                  <FontStops
+                    stops={stops}
+                    disabled={exporter.busy}
+                    onOutline={(name, on) =>
+                      setOutlinedFamilies((previous) => {
+                        const next = new Set(previous)
+                        if (on) next.add(name)
+                        else next.delete(name)
+                        return next
+                      })
+                    }
+                    onOpenFamily={setFamily}
+                    onRetry={downloads.retry}
+                  />
+                }
                 stored={storedFonts}
                 disabled={exporter.busy}
                 onOpenFamily={setFamily}
@@ -271,6 +306,8 @@ function AppBody(): JSX.Element {
         <VerticalSpace space="small" />
         <ExportFooter
           exporter={exporter}
+          hold={hold}
+          onOpenFonts={() => goTab('fonts')}
           notice={main.notice}
           pageCount={order.visible.length}
           onExport={handleExport}

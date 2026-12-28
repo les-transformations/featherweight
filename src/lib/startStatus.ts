@@ -1,67 +1,41 @@
-import { fontReadiness, uploadedProblems } from './fontStatus'
-import { outlinedTexts } from './preflight'
-import { FontUsage, Preflight, Reason, Settings, StoredFont } from './types'
+import { FontStop } from './fontStops'
+import { FontUsage, Preflight, Reason, Settings } from './types'
 
 export type StartIssue =
   | { kind: 'textOff' }
-  | {
-      kind: 'fontsMissing'
-      fonts: number
-      texts: number
-      first: string
-      rest: number
-      auto: number
-    }
-  | { kind: 'fontFiles'; count: number; first: string; mismatch: boolean }
+  | { kind: 'fontsStop' | 'fontsOutlined'; fonts: number; first: string; rest: number }
   | { kind: 'structural'; count: number; reasons: Array<{ reason: Reason; count: number }> }
 
 export function startIssues(
   settings: Settings,
-  fonts: readonly FontUsage[],
-  stored: readonly StoredFont[],
+  stops: readonly FontStop[],
   preflight: Preflight | null
 ): StartIssue[] {
   if (!settings.embedText) return [{ kind: 'textOff' }]
   if (preflight === null) return []
 
   const issues: StartIssue[] = []
-
-  const readiness = fontReadiness(fonts, stored)
-  if (readiness.missing.length > 0) {
-    const [first] = readiness.missing
-    issues.push({
-      kind: 'fontsMissing',
-      fonts: readiness.missing.length,
-      texts: readiness.missingTexts,
-      first: `${first.family} ${first.style}`,
-      rest: readiness.missing.length - 1,
-      auto: readiness.total - readiness.missing.length
-    })
+  for (const outlined of [false, true]) {
+    const fonts = stops.filter((stop) => stop.outlined === outlined).flatMap((stop) => stop.fonts)
+    if (fonts.length > 0) {
+      issues.push({ kind: outlined ? 'fontsOutlined' : 'fontsStop', ...countFonts(fonts) })
+    }
   }
 
-  const files = uploadedProblems(fonts, stored)
-  if (files.length > 0) {
-    const [first] = files
-    issues.push({
-      kind: 'fontFiles',
-      count: files.length,
-      first: `${first.font.family} ${first.font.style}`,
-      mismatch: first.problem.kind === 'mismatch'
-    })
-  }
-
-  const structural = outlinedTexts(preflight.textRejects, fonts, stored).filter(
-    (reject) => reject.reason.code !== 'reject.missingFont'
-  )
-  if (structural.length > 0) {
+  if (preflight.textRejects.length > 0) {
     issues.push({
       kind: 'structural',
-      count: structural.length,
-      reasons: countReasons(structural.map((reject) => reject.reason))
+      count: preflight.textRejects.length,
+      reasons: countReasons(preflight.textRejects.map((reject) => reject.reason))
     })
   }
 
   return issues
+}
+
+function countFonts(fonts: readonly FontUsage[]): { fonts: number; first: string; rest: number } {
+  const [first] = fonts
+  return { fonts: fonts.length, first: `${first.family} ${first.style}`, rest: fonts.length - 1 }
 }
 
 function countReasons(all: readonly Reason[]): Array<{ reason: Reason; count: number }> {

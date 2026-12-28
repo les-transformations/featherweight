@@ -20,9 +20,14 @@ export function screenFontFile(facts: FontFacts): FontVerdict {
   return { ok: true }
 }
 
+const COLOUR_TABLES = ['COLR', 'SVG', 'CBDT', 'sbix']
+
 export function embeddingForbidden(facts: FontFacts): Reason | null {
   if (facts.embedding === 'restricted') return { code: 'fontFile.restricted', params: {} }
   if (facts.embedding === 'bitmap-only') return { code: 'fontFile.bitmapOnly', params: {} }
+  // Real text has one colour. The letters of these fonts have several
+  if (facts.tables.some((name) => COLOUR_TABLES.includes(name.trim())))
+    return { code: 'fontFile.colour', params: {} }
   return null
 }
 

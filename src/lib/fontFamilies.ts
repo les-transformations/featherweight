@@ -17,15 +17,17 @@ export type FontFamilyRow = {
 
 export function fontFamilies(
   fonts: readonly FontUsage[],
-  stored: readonly StoredFont[]
+  stored: readonly StoredFont[],
+  needed: readonly FontUsage[] = fonts
 ): FontFamilyRow[] {
   const byFamily = new Map<string, FamilyStyle[]>()
 
   for (const usage of fonts) {
     const availability = availabilityOf(usage, stored)
     const problem =
-      availability.kind === 'missing' ||
-      (availability.kind === 'uploaded' && storedFileProblem(availability.font) !== null)
+      needed.includes(usage) &&
+      (availability.kind === 'missing' ||
+        (availability.kind === 'uploaded' && storedFileProblem(availability.font) !== null))
 
     const found = byFamily.get(usage.family)
     if (found === undefined) byFamily.set(usage.family, [{ usage, availability, problem }])

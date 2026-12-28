@@ -50,18 +50,10 @@ const MESSAGES = {
 
   'start.textOffHead': 'All text is exported as outlines',
   'start.textOffDetail': 'The Fonts tab has no effect. Turn this off on the Options tab.',
-  'start.fontsHead': (p) =>
-    `${n(Number(p.missing), 'font is', 'fonts are')} missing, so ${n(Number(p.texts), 'text layer', 'text layers')} will be outlined`,
-  'start.fontsDetail': (p) =>
-    `${p.first}${Number(p.rest) > 0 ? ` and ${p.rest} more` : ''}${
-      Number(p.auto) > 0 ? `. The other ${p.auto} are downloaded during export.` : ''
-    }`,
-  'start.fontFilesHead': (p) =>
-    Number(p.count) === 1
-      ? 'A font file does not match its style'
-      : `${p.count} font files do not match their style`,
-  'start.fontFilesUnusableHead': (p) =>
-    Number(p.count) === 1 ? 'A font file cannot be used' : `${p.count} font files cannot be used`,
+  'start.stopHead': (p) => `Export is off: ${n(Number(p.count), 'font is', 'fonts are')} missing`,
+  'start.outlinedHead': (p) =>
+    `Text in ${n(Number(p.count), 'font', 'fonts')} will be outlined, as you chose`,
+  'start.fontsDetail': (p) => `${p.first}${Number(p.rest) > 0 ? ` and ${p.rest} more` : ''}`,
   'start.structuralHead': (p) =>
     `${n(Number(p.count), 'text layer', 'text layers')} stay outlined even with the font embedded`,
   'start.goOutline': 'See why',
@@ -187,8 +179,8 @@ const MESSAGES = {
     'The Fonts tab has no effect while this is on. All text is exported as outlines.',
 
   'fonts.help':
-    'Figma does not provide installed font files to plugins. If automatic download is unavailable, select the font file here. Without a usable file, the text is exported as outlines. Selected files stay on this computer.',
-  'fonts.detailCatalog': 'Downloaded at export',
+    'Figma does not provide installed font files to plugins. Free Google fonts are downloaded by themselves. For any other font, select the font file here, or switch on outlines for it. Selected files stay on this computer.',
+  'fonts.detailCatalog': 'Free Google font',
   'fonts.detailUploaded': 'Saved · {size}',
   'fonts.whyFile': 'Why is a font file required?',
   'fonts.rowNoFile': 'Font file required',
@@ -243,18 +235,27 @@ const MESSAGES = {
   'fonts.familyCount': (p) => `${n(Number(p.count), 'style', 'styles')}`,
   'fonts.familyMissing': (p) => `${p.count} missing`,
   'fonts.familyStored': 'Saved · {size}',
-  'fonts.familyCatalog': 'Downloaded at export',
+  'fonts.familyCatalog': 'Downloaded for you',
   'fonts.familyMixed': 'Mixed sources',
   'fonts.stylesMore': (p) => `and ${n(Number(p.count), 'more style', 'more styles')}`,
-  'fonts.bannerMissing': (p) => `${n(Number(p.count), 'font', 'fonts')} could not be found`,
-  'fonts.bannerMissingDetail': 'Text using these fonts is exported as outlines.',
-  'fonts.bannerFiles': (p) =>
-    `${n(Number(p.count), 'font file does', 'font files do')} not match their style`,
+  'stops.head': (p) =>
+    `Export is off until ${Number(p.count) === 1 ? 'this font is' : 'these fonts are'} sorted`,
+  'stops.detail': 'Add the font file, or switch on outlines for the font.',
+  'stops.missing': 'Not a free Google font, so the plugin can’t download it.',
+  'stops.style': 'A Google font, but Google has no separate file for this style to download.',
+  'stops.unusable': 'The font file you added can’t be used for this style.',
+  'stops.failed': 'A free Google font, but the download failed. Check your internet connection.',
+  'stops.off': 'Missing',
+  'stops.outlined': 'Outlines',
+  'stops.outline': 'Use outlines for this font',
+  'stops.addFile': 'Add font file…',
+  'hold.fonts': (p) => `Missing font: ${p.first}${Number(p.rest) > 0 ? ` and ${p.rest} more` : ''}`,
+  'hold.fix': 'Fix in Fonts',
+  'hold.downloads': (p) => `Getting fonts… ${p.ready} of ${p.total}`,
   'family.usedBy': (p) =>
     `Used by ${n(Number(p.count), 'text layer', 'text layers')} in this document`,
-  'family.willOutline': 'Without a font file this text is exported as outlines.',
-  'family.catalogSource':
-    'Downloaded from jsDelivr during export. An internet connection is required.',
+  'family.willOutline': 'Without a font file this text can only be exported as outlines.',
+  'family.catalogSource': 'The plugin downloads it from the internet (jsDelivr).',
   'family.pickFile': 'Select font file…',
   'family.replaceFile': 'Select a different file…',
   'family.ownFile': 'Use my own file…',
@@ -373,7 +374,13 @@ const MESSAGES = {
   'reject.blend': 'Non-default blend mode',
   'reject.translucent': 'Parent layer opacity below 100%',
   'reject.parentEffects': 'Parent layer has a blur or a shadow without a fill',
-  'reject.clipped': 'Text extends beyond the clipping frame',
+  'reject.clipped': 'Text cut off by its frame',
+  'reject.cutShort': 'Text cut short with “…”',
+  'reject.script': 'Arabic, Hindi and other scripts whose letters join or change shape',
+  'reject.outlineChosen': 'You chose outlines for {family}',
+  'reject.failed': 'Text that could not be turned into real text',
+  'font.looksDifferent':
+    'The font file for {family} {style} does not draw the letters the way Figma does',
   'reject.superscript': 'Superscript or subscript is not supported',
   'reject.list': 'Lists in right-to-left scripts keep their outlines',
   'reject.listNumber': 'List numbers that could not be read from Figma',
@@ -403,6 +410,8 @@ const MESSAGES = {
     'This font file restricts document embedding. Select a font file that permits embedding.',
   'fontFile.bitmapOnly':
     'This font file permits bitmap embedding only, which is not supported. Select another font file.',
+  'fontFile.colour':
+    'The letters of this font have several colors, which real text in a PDF can’t have.',
   'fonts.fileVariable':
     'Variable font files are not supported. Replace this file with a static font file for {slotStyle}.',
   'fonts.fileVariableAs':
@@ -423,6 +432,7 @@ const MESSAGES = {
   'image.missing': 'Could not find the original image ({hash}).',
   'image.replaceFailed': 'Could not replace image {hash}. Details: {error}',
   'resize.noContext': 'Could not initialize image processing.',
+  'pdf.toPage': 'Go to page {page}',
   'pdf.noParts': 'No PDF pages are available to combine.',
   'reason.raw': '{message}',
   'bridge.timeout':

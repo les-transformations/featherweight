@@ -17,7 +17,40 @@ function asFont(value: unknown): Font {
   if (font.fonts !== undefined) {
     throw new Error(t('font.ttc'))
   }
+  measureEmptyGlyphs(font)
   return font
+}
+
+type Outlined = {
+  id: number
+  _font: { loca?: { offsets?: readonly number[] } }
+  _getCBox: (internal?: boolean) => unknown
+}
+
+const NOTHING = Object.freeze({ minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 })
+const patched = new WeakSet<object>()
+
+/**
+ * fontkit reads the size of a space from whatever comes next in the file. In IBM Plex Mono the space is the
+ * very last glyph, so there is nothing to read and every text with a space in it fails.
+ */
+function measureEmptyGlyphs(font: Font): void {
+  if ((font as unknown as { directory?: { tables?: object } }).directory?.tables === undefined)
+    return
+  if (!('glyf' in (font as unknown as { directory: { tables: object } }).directory.tables)) return
+  let proto: object | null = Object.getPrototypeOf(font.getGlyph(0)) as object | null
+  while (proto !== null && !Object.prototype.hasOwnProperty.call(proto, '_getCBox')) {
+    proto = Object.getPrototypeOf(proto) as object | null
+  }
+  if (proto === null || patched.has(proto)) return
+  patched.add(proto)
+  const target = proto as Outlined
+  const original = target._getCBox
+  target._getCBox = function (this: Outlined, internal?: boolean): unknown {
+    const offsets = this._font.loca?.offsets
+    const empty = offsets !== undefined && offsets[this.id] === offsets[this.id + 1]
+    return empty ? NOTHING : original.call(this, internal)
+  }
 }
 
 export function createProbe(bytes: Uint8Array): FontProbe {

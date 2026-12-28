@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  availabilityOf,
-  fontReadiness,
-  missingFonts,
-  storedFileProblem,
-  uploadedProblems
-} from '../src/lib/fontStatus'
+import { availabilityOf, missingFonts, storedFileProblem } from '../src/lib/fontStatus'
 import { FontUsage, StoredFont } from '../src/lib/types'
 
 function usage(family: string, style: string, nodeCount = 1): FontUsage {
@@ -61,38 +55,6 @@ describe('missingFonts', () => {
   })
 })
 
-describe('fontReadiness', () => {
-  it('counts the texts that use missing fonts, which will be outlined', () => {
-    const readiness = fontReadiness([CATALOG, NEXA], [])
-    expect(readiness.total).toBe(2)
-    expect(readiness.missing.map((font) => font.style)).toEqual(['Heavy'])
-    expect(readiness.missingTexts).toBe(3)
-    expect(readiness.anyUploaded).toBe(false)
-  })
-
-  it('not "all automatic" once any file was added', () => {
-    expect(fontReadiness([CATALOG, NEXA], [stored('Nexa', 'Heavy')]).anyUploaded).toBe(true)
-  })
-
-  it('family names in order of use, without duplicates', () => {
-    const readiness = fontReadiness(
-      [CATALOG, usage('Pretendard Variable', 'Bold'), NEXA],
-      [stored('Nexa', 'Heavy')]
-    )
-    expect(readiness.families).toEqual(['Pretendard Variable', 'Nexa'])
-  })
-
-  it('all empty without fonts', () => {
-    expect(fontReadiness([], [])).toEqual({
-      total: 0,
-      missing: [],
-      missingTexts: 0,
-      anyUploaded: false,
-      families: []
-    })
-  })
-})
-
 describe('storedFileProblem', () => {
   const ttf = (weightClass: number, axes: string[] = []) => ({
     tables: ['glyf', 'OS/2', ...(axes.length > 0 ? ['fvar'] : [])],
@@ -128,27 +90,5 @@ describe('storedFileProblem', () => {
     expect(
       storedFileProblem({ ...stored('SUIT', 'Thin'), weight: 100, facts: ttf(250) })
     ).toBeNull()
-  })
-})
-
-describe('uploadedProblems', () => {
-  it('only mismatched files this document uses', () => {
-    const bad = {
-      ...stored('SUIT', 'Regular'),
-      facts: { tables: ['glyf'], axes: ['wght'], weightClass: 100, italic: false }
-    }
-    const unused = {
-      ...stored('SUIT', 'Bold'),
-      facts: { tables: ['glyf'], axes: ['wght'], weightClass: 100, italic: false }
-    }
-    const good = {
-      ...stored('SUIT', 'Heavy'),
-      facts: { tables: ['glyf'], axes: [], weightClass: 400, italic: false }
-    }
-    const problems = uploadedProblems(
-      [usage('SUIT', 'Regular'), usage('SUIT', 'Heavy')],
-      [bad, unused, good]
-    )
-    expect(problems.map((p) => `${p.font.style}:${p.problem.kind}`)).toEqual(['Regular:variable'])
   })
 })

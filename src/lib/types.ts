@@ -89,7 +89,8 @@ export type TextSegment = {
   /** Underline leaves gaps around descenders (Figma: Skip ink) */
   underlineSkipInk?: boolean
   textCase: string
-  hyperlink: { type: 'URL'; value: string } | null
+  /** NODE is a link to another layer, by its id */
+  hyperlink: { type: 'URL' | 'NODE'; value: string } | null
   features: Record<string, boolean>
   listType: 'ORDERED' | 'UNORDERED' | 'NONE'
   indentation: number
@@ -103,6 +104,12 @@ export type TextRunSource = {
   order?: number
   /** The same layer with its text as shapes, only for numbered lists */
   outline?: string
+  /** The same layer drawn by Figma, for the layer that shows what a font has to look like */
+  sample?: string
+  /** One key for each font, size and axis setting in the layer */
+  looks?: string[]
+  /** Text that does not fit is cut short with an ellipsis */
+  truncates?: true
   offset: { x: number; y: number }
   inkWidth?: number
   segments: TextSegment[]
@@ -205,6 +212,8 @@ export type ImageUsage = {
   crop?: { x: number; y: number }
   fillIndex?: number
   cropTransform?: Transform
+  /** Size of one pixel of a tiled picture on the page */
+  tileScale?: number
   paintRotation?: number
   visible: number
 }
@@ -230,7 +239,13 @@ export interface PreflightHandler extends EventHandler {
   handler: (preflight: Preflight) => void
 }
 
-export type ExportRequest = { order: string[]; settings: Settings; fileName: string }
+export type ExportRequest = {
+  order: string[]
+  settings: Settings
+  fileName: string
+  /** Fonts the user chose to export as outlines */
+  outlineFonts?: FontRef[]
+}
 
 export interface ExportHandler extends EventHandler {
   name: 'export'
@@ -256,8 +271,13 @@ export type PdfPart = {
   text: TextRunSource[]
   /** Places in the reading order of the text that stays in Figma's page. Unknown when no text was looked at */
   leftover?: number[]
+  /** Where links to other layers go, by the id of that layer. Only layers on an exported page */
+  pageLinks?: Record<string, PageTarget>
   stats: PartStats
 }
+
+/** A place in the exported file: which page, counted in export order, and how far down */
+export type PageTarget = { index: number; top: number }
 
 export interface PdfPartHandler extends EventHandler {
   name: 'pdf:part'
@@ -380,6 +400,8 @@ export type ResizeRequestPayload = {
   reencodeOpaquePng: boolean
   imageHash?: string
   keepOriginal?: boolean
+  /** Draw every pixel as a square of this many pixels instead */
+  enlarge?: number
 }
 
 export interface ImageResizeHandler extends EventHandler {
@@ -450,6 +472,12 @@ export type TextValidateResult = {
   reqId: string
   eligible: string[]
   rejected: Array<{ nodeId: string; reason: Reason }>
+}
+
+/** Sent every few seconds while fonts are still being fetched, so that a slow connection is not taken for a failure */
+export interface TextValidateBusyHandler extends EventHandler {
+  name: 'text:validate:busy'
+  handler: (payload: { reqId: string }) => void
 }
 
 export interface TextValidateResultHandler extends EventHandler {

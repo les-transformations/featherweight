@@ -1,12 +1,4 @@
-import {
-  Button,
-  IconButton,
-  IconClose24,
-  IconFolder16,
-  IconWarning16,
-  Muted,
-  Text
-} from '@create-figma-plugin/ui'
+import { Button, IconButton, IconClose24, IconFolder16, Muted, Text } from '@create-figma-plugin/ui'
 import { emit } from '@create-figma-plugin/utilities'
 import { Fragment, JSX } from 'preact'
 import { useRef, useState } from 'preact/hooks'
@@ -14,7 +6,7 @@ import { useRef, useState } from 'preact/hooks'
 import { t } from '../lib/i18n'
 import { fontKey } from '../lib/fontInventory'
 import { fontFamilies } from '../lib/fontFamilies'
-import { missingFonts, uploadedProblems } from '../lib/fontStatus'
+import { missingFonts } from '../lib/fontStatus'
 import { fitsWithin, formatBytes, remainingBytes, upsertFont, usedBytes } from '../lib/fontStore'
 import { CLIENT_STORAGE_LIMIT, FontSaveHandler, FontUsage, StoredFont } from '../lib/types'
 import { findFontFiles } from './fontFolder'
@@ -42,6 +34,12 @@ import {
 
 type Props = {
   fonts: FontUsage[]
+  /** The ones whose text can become real text */
+  needed: FontUsage[]
+  /** Families the user chose outlines for */
+  outlined: ReadonlySet<string>
+  /** What keeps the export from starting */
+  top: JSX.Element | null
   stored: StoredFont[]
   disabled: boolean
   onOpenFamily: (family: string) => void
@@ -50,13 +48,20 @@ type Props = {
 
 export function FontPanel({
   fonts,
+  needed,
+  outlined,
+  top,
   stored,
   disabled,
   onOpenFamily,
   onOpenStorage
 }: Props): JSX.Element {
-  const missing = missingFonts(fonts, stored)
-  const families = fontFamilies(fonts, stored)
+  const missing = missingFonts(needed, stored)
+  const families = fontFamilies(
+    fonts,
+    stored,
+    needed.filter((font) => !outlined.has(font.family))
+  )
   const scan = useFontScanState()
   const used = usedBytes(stored)
   const share = Math.min(1, used / CLIENT_STORAGE_LIMIT)
@@ -65,20 +70,6 @@ export function FontPanel({
   const unusedBytes = unused.reduce((sum, font) => sum + font.byteLength, 0)
   const storedFamilies = [...new Set(stored.map((font) => font.family))]
   const busy = disabled || scan.progress !== null
-
-  const files = uploadedProblems(fonts, stored)
-  const banner =
-    missing.length > 0
-      ? {
-          head: t('fonts.bannerMissing', { count: missing.length }),
-          detail: t('fonts.bannerMissingDetail')
-        }
-      : files.length > 0
-        ? {
-            head: t('fonts.bannerFiles', { count: files.length }),
-            detail: `${files[0].font.family} ${files[0].font.style}`
-          }
-        : null
 
   async function retry(key: string, have: readonly StoredFont[]): Promise<readonly StoredFont[]> {
     const request = scan.pending.get(key)
@@ -113,19 +104,7 @@ export function FontPanel({
 
   return (
     <Fragment>
-      {banner === null ? null : (
-        <div class="fontBanner">
-          <div class="fontBannerIcon">
-            <IconWarning16 />
-          </div>
-          <div class="fontBannerBody">
-            <div class="fontBannerHead">
-              <Text>{banner.head}</Text>
-            </div>
-            <div class="fontBannerDetail">{banner.detail}</div>
-          </div>
-        </div>
-      )}
+      {top}
 
       {fonts.length === 0 ? null : (
         <FolderScan missing={missing} stored={stored} disabled={busy} progress={scan.progress} />

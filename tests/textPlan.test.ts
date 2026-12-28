@@ -174,7 +174,11 @@ beforeEach(() => {
   forgetTextPlans()
 })
 
-async function runTwice(frame: FakeFrame, fitToSize = true): Promise<void> {
+async function runTwice(
+  frame: FakeFrame,
+  fitToSize = true,
+  outlineFonts?: ReadonlySet<string>
+): Promise<void> {
   Object.assign(globalThis, {
     figma: {
       mixed: Symbol('mixed'),
@@ -192,7 +196,8 @@ async function runTwice(frame: FakeFrame, fitToSize = true): Promise<void> {
       validations += 1
       return { eligible: sources.map((source) => source.nodeId), rejected: [] }
     },
-    isCancelled: () => false
+    isCancelled: () => false,
+    outlineFonts
   }
 
   expect((await exportFrame(frame.id, 0, context)).ok).toBe(true)
@@ -203,7 +208,8 @@ describe('fit-to-size text plan integration', () => {
   it('extracts and validates once across repeated passes', async () => {
     await runTwice(fakeFrame('frame', ['text']))
 
-    expect(svgExports).toBe(1)
+    // The text itself, and Figma's drawing of it to compare the font with
+    expect(svgExports).toBe(2)
     expect(validations).toBe(1)
     expect(visibleTextAtPdfExport).toBe(0)
   })
@@ -212,7 +218,7 @@ describe('fit-to-size text plan integration', () => {
     extraTextOnSecondClone = true
     await runTwice(fakeFrame('frame', ['text']))
 
-    expect(svgExports).toBe(3)
+    expect(svgExports).toBe(4)
     expect(validations).toBe(2)
     expect(visibleTextAtPdfExport).toBe(0)
   })
@@ -220,8 +226,16 @@ describe('fit-to-size text plan integration', () => {
   it('does not retain plans for ordinary one-pass exports', async () => {
     await runTwice(fakeFrame('frame', ['text']), false)
 
-    expect(svgExports).toBe(2)
+    // One font and size is compared once per export
+    expect(svgExports).toBe(3)
     expect(validations).toBe(2)
     expect(visibleTextAtPdfExport).toBe(0)
+  })
+
+  it('leaves text drawn when the user chose outlines for its font', async () => {
+    await runTwice(fakeFrame('frame', ['text']), false, new Set(['Inter\u0000Regular']))
+
+    expect(validations).toBe(0)
+    expect(visibleTextAtPdfExport).toBe(2)
   })
 })

@@ -20,6 +20,7 @@ import {
   ResizeResultPayload,
   Settings
 } from '../lib/types'
+import { enlargeFactor, showsPixels } from '../lib/smallImages'
 import { withTimeout } from '../lib/withTimeout'
 import { knownEdge, knownSize, persistEdgeCache, readSize, rememberSize } from './imageSize'
 import { awaitResponse, nextRequestId } from './bridge'
@@ -135,6 +136,10 @@ export function imageUsagesOf(node: SceneNode, clip: Rect | null = null): ImageU
       crop: cropped ? cropFractions(paint.imageTransform as Transform) : undefined,
       fillIndex: index,
       cropTransform: cropped ? (paint.imageTransform as Transform) : undefined,
+      tileScale:
+        paint.scaleMode === 'TILE'
+          ? (paint.scalingFactor ?? 1) * Math.min(scale.x, scale.y)
+          : undefined,
       paintRotation: paint.scaleMode === 'CROP' ? undefined : paint.rotation,
       visible: visibleIn(node, clip)
     })
@@ -197,12 +202,13 @@ export async function shrinkImages(
     warnings: [],
     seen: [...new Set(usages.map((usage) => usage.imageHash))]
   }
+  const small = await enlargeSmall(usages, settings, send, isCancelled)
   const { plans, crops } = frameImagePlan(usages, settings, knownSizes(usages))
-  if (plans.length === 0) return stats
+  if (plans.length === 0 && small.size === 0) return stats
 
   const byHash = new Map<string, string>()
   const byFill = new Map<string, FillSwap>()
-  let freshApplied = 0
+  let freshApplied = [...small.values()].filter((swap) => swap.fresh).length
 
   for (let index = 0; index < plans.length; index += 1) {
     if (isCancelled()) break
@@ -257,13 +263,69 @@ export async function shrinkImages(
     }
   }
 
-  if (byHash.size > 0 || byFill.size > 0) {
-    applyReplacements(root, byHash, byFill)
+  if (byHash.size > 0 || byFill.size > 0 || small.size > 0) {
+    applyReplacements(root, byHash, byFill, small)
     const delay = settleDelayMs(freshApplied)
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
   }
   void persistEdgeCache()
   return stats
+}
+
+type Enlarged = { hash: string; factor: number; fresh: boolean }
+
+/** Small pictures shown larger than they are, redrawn so that their pixels stay crisp (lib/smallImages) */
+async function enlargeSmall(
+  usages: readonly ImageUsage[],
+  settings: Settings,
+  send: ImageRequestSender,
+  isCancelled: () => boolean
+): Promise<Map<string, Enlarged>> {
+  const out = new Map<string, Enlarged>()
+  for (const usage of usages) {
+    if (isCancelled()) break
+    if (out.has(usage.imageHash)) continue
+    try {
+      const image = figma.getImageByHash(usage.imageHash)
+      if (image === null) continue
+      const size = knownSize(usage.imageHash) ?? (await image.getSizeAsync())
+      rememberSize(usage.imageHash, size)
+      const factor = enlargeFactor(size)
+      if (factor === 1 || !showsPixels(usage, size)) continue
+
+      const key = `${usage.imageHash}|x${factor}`
+      const known = replacements.get(key)
+      if (known?.hash) {
+        out.set(usage.imageHash, { hash: known.hash, factor, fresh: false })
+        continue
+      }
+      const original = await bytesOf(image, usage.imageHash)
+      const reqId = nextRequestId('img')
+      const promise = awaitResponse<ResizeResultPayload>(reqId)
+      send({
+        reqId,
+        bytes: original,
+        targetLongEdge: Math.max(size.width, size.height),
+        quality: settings.quality,
+        reencodeOpaquePng: false,
+        enlarge: factor
+      })
+      const result = await promise
+      if (!result.ok) continue
+      const created = figma.createImage(result.bytes)
+      await withTimeout(created.getBytesAsync(), READY_TIMEOUT_MS, usage.imageHash.slice(0, 8))
+      replacements.set(key, {
+        hash: created.hash,
+        bytes: result.bytes.length,
+        mime: result.mime,
+        originalBytes: original.length
+      })
+      out.set(usage.imageHash, { hash: created.hash, factor, fresh: true })
+    } catch {
+      // The picture goes into the file as it is, only softer
+    }
+  }
+  return out
 }
 
 type Whole = {
@@ -470,7 +532,8 @@ function toFigmaTransform(
 function applyReplacements(
   root: SceneNode,
   byHash: Map<string, string>,
-  byFill: Map<string, FillSwap>
+  byFill: Map<string, FillSwap>,
+  small: ReadonlyMap<string, Enlarged> = new Map()
 ): void {
   const visit = (node: SceneNode): void => {
     if (hasFills(node) && Array.isArray(node.fills)) {
@@ -490,6 +553,14 @@ function applyReplacements(
             blendMode: paint.blendMode
           }
           return paint.filters === undefined ? swapped : { ...swapped, filters: paint.filters }
+        }
+        const enlarged = small.get(paint.imageHash)
+        if (enlarged !== undefined) {
+          touched = true
+          const { hash, factor } = enlarged
+          return paint.scaleMode === 'TILE'
+            ? { ...paint, imageHash: hash, scalingFactor: (paint.scalingFactor ?? 1) / factor }
+            : { ...paint, imageHash: hash }
         }
         const swap = byHash.get(paint.imageHash)
         if (swap === undefined) return paint

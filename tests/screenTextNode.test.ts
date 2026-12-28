@@ -213,6 +213,38 @@ describe('screenTextNode: compositing', () => {
     expect(code(fakeText(plain, { parent: open }))).toBeNull()
   })
 
+  it('text cut off by its frame stays a drawing, so that the hidden part does not show', () => {
+    // Figma reports the ink of cut-off text up to the edge of the frame only
+    const stage = frame({
+      clipsContent: true,
+      absoluteBoundingBox: { x: 0, y: 0, width: 150, height: 50 }
+    })
+    const text = (overrides: Record<string, unknown>): TextNode =>
+      fakeText(plain, { parent: stage, textAutoResize: 'WIDTH_AND_HEIGHT', ...overrides })
+    const long = {
+      absoluteBoundingBox: { x: 10, y: 10, width: 260, height: 30 },
+      absoluteRenderBounds: { x: 12, y: 12, width: 138, height: 26 }
+    }
+    expect(code(text(long))).toBe('reject.clipped')
+
+    const wideBox = { ...long, absoluteRenderBounds: { x: 12, y: 12, width: 90, height: 26 } }
+    expect(code(text(wideBox))).toBeNull()
+
+    const spilling = {
+      absoluteBoundingBox: { x: 10, y: 10, width: 100, height: 20 },
+      absoluteRenderBounds: { x: 10, y: 10, width: 90, height: 40 }
+    }
+    expect(code(text({ ...spilling, textAutoResize: 'NONE' }))).toBe('reject.clipped')
+    expect(code(text(spilling))).toBeNull()
+  })
+
+  it('scripts with joined or moving letters stay drawings', () => {
+    for (const characters of ['التعلّم', 'शिक्षक', 'שלום']) {
+      expect(code(fakeText(plain, { characters }))).toBe('reject.script')
+    }
+    expect(code(fakeText(plain, { characters: '学习 учиться' }))).toBeNull()
+  })
+
   it('ignores parents above the exported root, like the preflight', () => {
     const section = frame({ type: 'SECTION', opacity: 0.5 })
     const root = frame({}, section)

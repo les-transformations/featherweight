@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fallbackFontsFor, splitByCoverage } from '../src/lib/glyphFallback'
+import { fallbackCouldHave, fallbackFontsFor, splitByCoverage } from '../src/lib/glyphFallback'
 
 describe('glyphFallback', () => {
   it('only the missing letters go to the fallback font, in order', () => {
@@ -18,6 +18,13 @@ describe('glyphFallback', () => {
     expect(splitByCoverage('\uadf8\ub300\ub85c', new Set())).toEqual([
       { text: '\uadf8\ub300\ub85c', fallback: false }
     ])
+  })
+
+  it('does not download fallback fonts for emoji or joined scripts, which they never have', () => {
+    const points = (text: string): number[] => [...text].map((char) => char.codePointAt(0) ?? 0)
+    expect(fallbackCouldHave(points('→✓₹'))).toBe(true)
+    expect(fallbackCouldHave(points('→🎓'))).toBe(false)
+    expect(fallbackCouldHave(points('शिक्षक'))).toBe(false)
   })
 
   it('falls back to Inter, then Pretendard, then Pretendard JP, in the same weight or Regular', () => {

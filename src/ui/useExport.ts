@@ -7,6 +7,7 @@ import {
   DoneReport,
   ErrorHandler,
   ExportHandler,
+  ExportRequest,
   FitDirectHandler,
   FitDirectResultHandler,
   FitMeasuredHandler,
@@ -16,7 +17,6 @@ import {
   Progress,
   ProgressHandler,
   Reason,
-  Settings,
   StoredFont,
   ToastHandler
 } from '../lib/types'
@@ -56,7 +56,7 @@ export type ExportState = {
   progress: Progress | null
   report: ExportReport | null
   error: string | null
-  start: (order: string[], settings: Settings, fileName: string) => void
+  start: (request: ExportRequest) => void
   retry: () => void
   dismiss: () => void
   cancel: () => void
@@ -155,7 +155,11 @@ export function useExport(
               if (part === undefined || part.text.length === 0)
                 return { drawn: 0, fallbacks: [], substitutions: [] }
               cache ??= new FontCache(document, fonts.current, (font) => loadFontBytes(font))
-              const options = { links: wantsLinks.current, glyphFallback: wantsFallback.current }
+              const options = {
+                links: wantsLinks.current,
+                glyphFallback: wantsFallback.current,
+                pageLinks: part.pageLinks
+              }
               return await drawTextLayer(page, part.text, cache, undefined, options, tags)
             }
           : undefined
@@ -412,10 +416,11 @@ export function useExport(
     }
   }, [])
 
-  const lastRequest = useRef<{ order: string[]; settings: Settings; fileName: string } | null>(null)
+  const lastRequest = useRef<ExportRequest | null>(null)
 
-  const start = useCallback((order: string[], settings: Settings, fileName: string) => {
-    lastRequest.current = { order, settings, fileName }
+  const start = useCallback((request: ExportRequest) => {
+    const { order } = request
+    lastRequest.current = request
     run.current += 1
     active.current = true
     parts.current = []
@@ -428,12 +433,12 @@ export function useExport(
     setError(null)
     setReport(null)
     setProgress({ label: t('progress.prepare'), current: 0, total: Math.max(order.length, 1) })
-    emit<ExportHandler>('export', { order, settings, fileName })
+    emit<ExportHandler>('export', request)
   }, [])
 
   const retry = useCallback(() => {
     const request = lastRequest.current
-    if (request !== null) start(request.order, request.settings, request.fileName)
+    if (request !== null) start(request)
   }, [start])
 
   const cancel = useCallback(() => {

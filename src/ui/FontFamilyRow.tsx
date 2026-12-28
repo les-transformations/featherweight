@@ -48,5 +48,6 @@ function summary(row: Row): string {
   if (row.problems > 0) return t('fonts.familyMissing', { count: row.problems })
   if (row.allCatalog) return t('fonts.familyCatalog')
   if (row.storedBytes > 0) return t('fonts.familyStored', { size: formatBytes(row.storedBytes) })
+  if (row.styles.some((style) => style.availability.kind === 'missing')) return t('stops.outlined')
   return t('fonts.familyMixed')
 }

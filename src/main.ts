@@ -1,6 +1,7 @@
 import { emit, on, showUI } from '@create-figma-plugin/utilities'
 
 import { pdfFileName } from './lib/fileName'
+import { fontKey } from './lib/fontInventory'
 import {
   applyProfile,
   BASELINE_INDEX,
@@ -27,7 +28,13 @@ import {
 } from './lib/fitToSize'
 import { PixelSize } from './lib/imageDensity'
 import { snapSettings } from './lib/settingsOptions'
-import { awaitResponse, nextRequestId, rejectAllPending, settleResponse } from './main/bridge'
+import {
+  awaitResponse,
+  keepWaiting,
+  nextRequestId,
+  rejectAllPending,
+  settleResponse
+} from './main/bridge'
 import { exportFrame, forgetTextPlans, removeLeftoverClones } from './main/exporter'
 import { forgetReplacements, forgetSeenImages, OriginalSink, probeItemsOf } from './main/images'
 import { loadEdgeCache } from './main/imageSize'
@@ -91,6 +98,7 @@ import {
   StoredFont,
   StoredFontsHandler,
   TextRunSource,
+  TextValidateBusyHandler,
   TextValidateHandler,
   TextValidateResult,
   TextValidateResultHandler,
@@ -159,6 +167,7 @@ export default async function main(): Promise<void> {
     settleResponse(payload.reqId, payload)
   })
 
+  on<TextValidateBusyHandler>('text:validate:busy', ({ reqId }) => keepWaiting(reqId))
   on<TextValidateResultHandler>('text:validate:result', (payload: TextValidateResult) => {
     settleResponse(payload.reqId, payload)
   })
@@ -229,6 +238,7 @@ export default async function main(): Promise<void> {
 let cancelled = false
 let exporting = false
 let pendingExport: ExportRequest | null = null
+let outlineFonts: ReadonlySet<string> = new Set()
 
 const WINDOW_WIDTH = 440
 const WINDOW_HEIGHT = 560
@@ -254,10 +264,12 @@ function reportProgress(label: string, fraction: number, window: ProgressWindow)
   })
 }
 
-async function runExport({ order, settings, fileName }: ExportRequest): Promise<void> {
+async function runExport(request: ExportRequest): Promise<void> {
   if (exporting) return
+  const { order, settings, fileName } = request
   exporting = true
   cancelled = false
+  outlineFonts = new Set((request.outlineFonts ?? []).map(fontKey))
 
   try {
     removeLeftoverClones()
@@ -337,7 +349,9 @@ async function runPass(
         )
       },
       validateText: (sources: TextRunSource[]) => requestTextValidation(sources),
-      isCancelled: () => cancelled
+      isCancelled: () => cancelled,
+      order,
+      outlineFonts
     })
 
     if (cancelled) break

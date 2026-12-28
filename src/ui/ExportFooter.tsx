@@ -5,14 +5,30 @@ import { t } from '../lib/i18n'
 import { ExportState } from './useExport'
 import { Notice } from './useMainState'
 
+/** What keeps the export from starting */
+export type ExportHold =
+  | { kind: 'fonts'; first: string; rest: number }
+  | { kind: 'downloads'; ready: number; total: number }
+  | null
+
 type Props = {
   exporter: ExportState
+  hold: ExportHold
+  onOpenFonts: () => void
   notice: Notice
   pageCount: number
   onExport: () => void
 }
 
-export function ExportFooter({ exporter, notice, pageCount, onExport }: Props): JSX.Element {
+export function ExportFooter({
+  exporter,
+  hold,
+  onOpenFonts,
+  notice,
+  pageCount,
+  onExport
+}: Props): JSX.Element {
+  const stopped = pageCount > 0 && !exporter.busy && hold?.kind === 'fonts' ? hold : null
   return (
     <Fragment>
       {notice === null ? null : (
@@ -20,6 +36,18 @@ export function ExportFooter({ exporter, notice, pageCount, onExport }: Props): 
           <Banner icon={<IconWarning16 />} variant={notice.error ? 'warning' : undefined}>
             {notice.message}
           </Banner>
+          <VerticalSpace space="extraSmall" />
+        </Fragment>
+      )}
+
+      {stopped === null ? null : (
+        <Fragment>
+          <div class="rowBetween">
+            <Text>{t('hold.fonts', { first: stopped.first, rest: stopped.rest })}</Text>
+            <button type="button" class="linkButton" onClick={onOpenFonts}>
+              {t('hold.fix')}
+            </button>
+          </div>
           <VerticalSpace space="extraSmall" />
         </Fragment>
       )}
@@ -44,8 +72,10 @@ export function ExportFooter({ exporter, notice, pageCount, onExport }: Props): 
               </div>
             </Fragment>
           ) : (
-            <Button disabled={pageCount === 0} fullWidth onClick={onExport}>
-              {t('app.export', { count: pageCount })}
+            <Button disabled={pageCount === 0 || hold !== null} fullWidth onClick={onExport}>
+              {pageCount > 0 && hold?.kind === 'downloads'
+                ? t('hold.downloads', { ready: hold.ready, total: hold.total })
+                : t('app.export', { count: pageCount })}
             </Button>
           )}
         </div>
@@ -62,7 +92,7 @@ export function ExportFooter({ exporter, notice, pageCount, onExport }: Props): 
             <Text>
               <Muted>{t('app.errorGuide')}</Muted>
             </Text>
-            <Button onClick={exporter.retry} secondary>
+            <Button disabled={hold !== null} onClick={exporter.retry} secondary>
               {t('app.retry')}
             </Button>
           </div>

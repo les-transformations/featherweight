@@ -2,7 +2,7 @@ import { emit } from '@create-figma-plugin/utilities'
 
 import { catalogEntry } from '../lib/fontCatalog'
 import { embeddingForbidden } from '../lib/fontFile'
-import { fallbackFontsFor } from '../lib/glyphFallback'
+import { fallbackCouldHave, fallbackFontsFor } from '../lib/glyphFallback'
 import { isIgnorable } from '../lib/ignorable'
 import { unpackFont } from './fontPack'
 import { matchFont } from '../lib/fontMatch'
@@ -10,13 +10,14 @@ import { FontBytesHandler, FontRef, Reason, StoredFont } from '../lib/types'
 import { awaitResponse, nextRequestId } from './bridge'
 import { createProbe, factsOf, FontProbe } from './fontkitAdapter'
 
-const FETCH_TIMEOUT_MS = 20_000
+const FETCH_TIMEOUT_MS = 60_000
 const FAILURE_TTL_MS = 60_000
 
 const bytesCache = new Map<string, Uint8Array>()
 const probeCache = new Map<string, FontProbe>()
 const failed = new Map<string, string>()
 const failedAt = new Map<string, number>()
+const downloaded = new Set<string>()
 const inflight = new Map<string, Promise<Uint8Array | undefined>>()
 let generation = 0
 
@@ -36,7 +37,9 @@ async function fetchFromCatalog(ref: FontRef): Promise<Uint8Array | undefined> {
       failed.set(keyOf(ref), `HTTP ${response.status}`)
       return undefined
     }
-    return new Uint8Array(await response.arrayBuffer())
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    downloaded.add(keyOf(ref))
+    return bytes
   } catch (error) {
     failed.set(keyOf(ref), error instanceof Error ? error.message : String(error))
     return undefined
@@ -147,7 +150,7 @@ export async function checkCoverage(
   const missing = missingCodePoints(probe, codePoints)
   if (missing.length === 0) return { ok: true }
 
-  if (options.glyphFallback) {
+  if (options.glyphFallback && fallbackCouldHave(missing)) {
     for (const candidate of fallbackFontsFor(ref.style)) {
       const fallback = await probeFont(candidate)
       if (fallback === undefined) continue
@@ -166,11 +169,19 @@ export async function checkCoverage(
   }
 }
 
+/** Forgets every added font file. Downloaded fonts can't have changed */
 export function resetFontCache(): void {
   generation += 1
-  bytesCache.clear()
-  probeCache.clear()
+  for (const cache of [bytesCache, probeCache]) {
+    for (const key of [...cache.keys()]) if (!downloaded.has(key)) cache.delete(key)
+  }
   failed.clear()
   failedAt.clear()
   inflight.clear()
+}
+
+/** Lets the next request try a failed download again right away */
+export function forgetFontFailures(): void {
+  failed.clear()
+  failedAt.clear()
 }

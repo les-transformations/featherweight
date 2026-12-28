@@ -45,7 +45,7 @@ import {
   UnderlineSpan,
   underlineSpansForRun
 } from '../lib/underline'
-import { FontRef, Reason, StoredFont, TextRunSource } from '../lib/types'
+import { FontRef, PageTarget, Reason, StoredFont, TextRunSource } from '../lib/types'
 import { createProbe, factsOf, FontProbe, pdfLibFontkit } from './fontkitAdapter'
 import { Marker, markersOf } from './listMarkers'
 import { decoration, labelled, PageTags } from './pdfTags'
@@ -56,10 +56,14 @@ export type DrawFallback = { nodeId: string; reason: Reason }
 
 export type DrawSubstitution = { nodeId: string; family: string; chars: string[] }
 
+/** A link to another page. The page may not be in the file yet, so it is pointed there at the end */
+export type PageJump = { annotation: PDFRef; target: PageTarget }
+
 export type DrawResult = {
   drawn: number
   fallbacks: DrawFallback[]
   substitutions: DrawSubstitution[]
+  jumps?: PageJump[]
 }
 
 const parseXml = (svg: string): Document => new DOMParser().parseFromString(svg, 'image/svg+xml')
@@ -141,6 +145,7 @@ export type FontProvider = Pick<FontCache, 'get'>
 export type DrawOptions = {
   links: boolean
   glyphFallback: boolean
+  pageLinks?: Record<string, PageTarget>
 }
 
 export async function drawTextLayer(
@@ -151,7 +156,8 @@ export async function drawTextLayer(
   options: DrawOptions = { links: true, glyphFallback: true },
   tags?: PageTags
 ): Promise<DrawResult> {
-  const result: DrawResult = { drawn: 0, fallbacks: [], substitutions: [] }
+  const jumps: PageJump[] = []
+  const result: DrawResult = { drawn: 0, fallbacks: [], substitutions: [], jumps }
   const pageHeight = page.getHeight()
 
   for (const source of sources) {
@@ -279,9 +285,15 @@ export async function drawTextLayer(
         ? linkSpansForRun(source.characters, linkCursor, run.text, source.segments)
         : { spans: [], next: linkCursor }
       linkCursor = links.next
-      const annotations = links.spans.map((span) =>
-        addLink(page, run, source.offset, pageHeight, positions, span)
+      const spans = links.spans.filter(
+        (span) => span.node !== true || options.pageLinks?.[span.url] !== undefined
       )
+      const annotations = spans.map((span) => {
+        const target = span.node === true ? options.pageLinks?.[span.url] : undefined
+        const link = addLink(page, run, source.offset, pageHeight, positions, span, target)
+        if (link !== undefined && target !== undefined) jumps.push({ annotation: link, target })
+        return link
+      })
       if (tags === undefined) return
 
       const located = locateRun(source.characters, textCursor, run.text)
@@ -295,7 +307,7 @@ export async function drawTextLayer(
       if (located !== null) textCursor = located.end
       afterMarker = false
 
-      const [link] = links.spans
+      const [link] = spans
       const whole = link !== undefined && link.start === 0 && link.end >= run.text.trimEnd().length
       tags.add(whole ? 'Link' : 'Span', mark, text, whole ? annotations[0] : undefined)
       if (whole) return
@@ -315,7 +327,8 @@ function addLink(
   offset: { x: number; y: number },
   pageHeight: number,
   positions: readonly number[],
-  span: LinkSpan
+  span: LinkSpan,
+  target?: PageTarget
 ): PDFRef | undefined {
   const size = run.fontSize
   const x0 = positions[span.start] ?? positions[0] ?? offset.x + run.x
@@ -328,8 +341,12 @@ function addLink(
     Subtype: 'Link',
     Rect: [x0, baseline - size * 0.25, x1, baseline + size * 0.9],
     Border: [0, 0, 0],
-    Contents: PDFHexString.fromText(span.url),
-    A: { Type: 'Action', S: 'URI', URI: PDFString.of(span.url) }
+    ...(target === undefined
+      ? {
+          Contents: PDFHexString.fromText(span.url),
+          A: { Type: 'Action', S: 'URI', URI: PDFString.of(span.url) }
+        }
+      : {})
   })
   const ref = context.register(annot)
   page.node.addAnnot(ref)
