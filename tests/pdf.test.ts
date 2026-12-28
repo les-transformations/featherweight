@@ -3,14 +3,7 @@ import { DEFAULT_AUTHOR } from '../src/lib/pdfDetails'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 
-import {
-  LANGUAGE,
-  measureImages,
-  MergeMeta,
-  MergePart,
-  mergePdfs,
-  PRODUCER
-} from '../src/ui/pdf'
+import { LANGUAGE, measureImages, MergeMeta, MergePart, mergePdfs, PRODUCER } from '../src/ui/pdf'
 
 async function mergeBytes(parts: MergePart[], meta: MergeMeta): Promise<Uint8Array> {
   return (await mergePdfs(parts, meta)).bytes
