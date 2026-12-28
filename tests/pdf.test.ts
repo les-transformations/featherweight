@@ -3,7 +3,15 @@ import { DEFAULT_AUTHOR } from '../src/lib/pdfDetails'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 
-import { LANGUAGE, measureImages, MergeMeta, MergePart, mergePdfs, PRODUCER } from '../src/ui/pdf'
+import {
+  CREATOR,
+  LANGUAGE,
+  measureImages,
+  MergeMeta,
+  MergePart,
+  mergePdfs,
+  PRODUCER
+} from '../src/ui/pdf'
 
 async function mergeBytes(parts: MergePart[], meta: MergeMeta): Promise<Uint8Array> {
   return (await mergePdfs(parts, meta)).bytes
@@ -67,7 +75,7 @@ describe('mergePdfs', () => {
 
     expect(out.getTitle()).toBe('\uc774\ub825\uc11c')
     expect(out.getAuthor()).toBe(DEFAULT_AUTHOR)
-    expect(out.getCreator()).toBe(DEFAULT_AUTHOR)
+    expect(out.getCreator()).toBe(CREATOR)
     expect(out.getProducer()).toBe(PRODUCER)
     expect(String(out.catalog.get(PDFName.of('Lang')))).toBe(`(${LANGUAGE})`)
     expect(out.getCreationDate()?.getTime()).toBe(CREATED_AT.getTime())
@@ -91,8 +99,7 @@ describe('mergePdfs', () => {
     )
     const out = await PDFDocument.load(merged, { updateMetadata: false })
     expect(out.getAuthor()).toBe('Someone Else')
-    // Finder shows this one as the author
-    expect(out.getCreator()).toBe('Someone Else')
+    expect(out.getCreator()).toBe(CREATOR)
     expect(out.getSubject()).toBe('For new learners')
     expect(out.getKeywords()).toBe('teacher training, PgCTL')
     expect(seen).toEqual([0, 1])

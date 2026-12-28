@@ -1,6 +1,6 @@
 {
   "name": "featherweight",
-  "version": "3.3.0-suraasa.11",
+  "version": "3.3.0-suraasa.12",
   "private": true,
   "description": "Figma plugin: export selected frames to a light PDF with real embedded fonts",
   "repository": {

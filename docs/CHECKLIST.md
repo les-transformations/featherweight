@@ -50,7 +50,7 @@ is the build you mean to ship.
       "Delete all" asks first
 - [ ] PDF details: file name and title suggest the document's name, or the page's for a single page. Author
       suggests "Creatives at Suraasa". An emptied field goes back to the suggestion. `pdfinfo` shows
-      everything that was typed, and Finder's Get Info shows the author under Authors
+      everything that was typed. Finder's Get Info shows "Suraasa" under Authors, which is a macOS mistake
 - [ ] Largest image can't go below Smallest image
 - [ ] "Reset all settings" also resets the PDF details and the outlined fonts
 

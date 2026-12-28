@@ -110,7 +110,7 @@ drawings, which made the file bigger.
   page with it.
 - **Three clear steps.** Pages, Settings, Export. The original has six tabs and exports whatever is selected
   at that moment.
-- **Suraasa's details on every PDF.** Author and content creator are "Creatives at Suraasa", and
+- **Suraasa's details on every PDF.** Author is "Creatives at Suraasa", content creator is "Suraasa", and
   encoding software is "Featherweight" with its version. The title is the document name, and the
   language is set to English. You can change the title and author, and add a subject and keywords.
 - **English only.** The plugin is in English whatever language Figma is set to.
@@ -178,8 +178,8 @@ To try a local build, import the `manifest.json` that `npm run build` creates in
 
 `npm run ui:preview` shows the plugin's window in a browser, with a stand-in for Figma behind it.
 
-The suggested author is set in `src/lib/pdfDetails.ts`, and the encoding software and language in
-`src/ui/pdf.ts`. The content creator is always the same as the author, because Finder shows it as the author.
+The suggested author is set in `src/lib/pdfDetails.ts`, and the creator, encoding software and language in
+`src/ui/pdf.ts`. Since macOS 14, Finder's Get Info shows the content creator under Authors as well.
 
 `package.json` still has the original plugin's Figma ID. Replace it with your own before publishing
 this version anywhere on Figma.
