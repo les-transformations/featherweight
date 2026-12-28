@@ -655,7 +655,9 @@ svg {
   display: block;
   max-width: 100%;
   max-height: 100%;
-  background: #ffffff;
+  /* White paper for pages without a fill. It stops short of the right and bottom edge, because Figma leaves the last
+     pixels there half see-through, and white would show as a line */
+  background: linear-gradient(#ffffff, #ffffff) 0 0 / calc(100% - 1px) calc(100% - 1px) no-repeat;
 }
 
 .row .picture {

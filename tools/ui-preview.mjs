@@ -192,8 +192,9 @@ function pretendFigma(options, pdfBase64) {
 
   async function thumb({ id, name }) {
     const scale = 320 / Math.max(width, height)
-    const [w, h] = [Math.round(width * scale), Math.round(height * scale)]
-    const canvas = new OffscreenCanvas(w, h)
+    // Like Figma's pictures: rounded up to whole pixels, with a last row or column that is partly see-through
+    const [w, h] = [width * scale, height * scale]
+    const canvas = new OffscreenCanvas(Math.ceil(w), Math.ceil(h))
     const ink = canvas.getContext('2d')
     ink.fillStyle = '#ffffff'
     ink.fillRect(0, 0, w, h)
