@@ -31,6 +31,7 @@ import { isIgnorable } from '../lib/ignorable'
 import { kernAdjustments } from '../lib/kerning'
 import { needsShaping } from '../lib/shaping'
 import { hasRtlListParagraph, MarkerPlan, planMarkers } from '../lib/listMarker'
+import { inReadingOrder } from '../lib/readingOrder'
 import { LinkSpan, linkSpansForRun, locateRun } from '../lib/textLinks'
 import { inkOffsets } from '../lib/textMetrics'
 import { FontRef, Reason, StoredFont, TextRunSource } from '../lib/types'
@@ -251,10 +252,15 @@ export async function drawTextLayer(
       result.substitutions.push({ nodeId: source.nodeId, family, chars: [...chars] })
     }
 
+    const placed = planned.map(({ run, chunks }) => ({
+      run,
+      x: run.x,
+      y: run.y,
+      positions: drawRun(page, run, source.offset, pageHeight, chunks)
+    }))
+
     let cursor = 0
-    for (const { run, chunks } of planned) {
-      const positions = drawRun(page, run, source.offset, pageHeight, chunks)
-      if (!options.links) continue
+    for (const { run, positions } of options.links ? inReadingOrder(placed) : []) {
       // 마커는 원문에 없는 글자다 — 링크를 찾겠다고 원문에서 뒤지면 `1.` 같은 것이 엉뚱한
       // 자리에 맞아 커서가 앞질러 가고, 그다음 줄들의 링크가 통째로 밀린다
       if (markerAnchorOf(run) !== undefined) continue

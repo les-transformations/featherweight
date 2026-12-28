@@ -148,7 +148,8 @@ These are kept as original outlines by design — the report tells you which nod
 and why, and clicking a reason selects them on canvas:
 
 - Rotated or flipped text, text on a path
-- Text with gradient/image fills, strokes, or effects (shadow, blur)
+- Text with gradient/image fills, strokes, or effects (shadow, blur). Several solid
+  colours in one layer are fine
 - Underlined or struck-through text (redrawing those isn't implemented yet —
   better an outline than a silently dropped underline)
 - Text used as a mask or inside a masked group, text with a blend mode, text

@@ -38,12 +38,18 @@ export function screenTextNode(
 
   // 패스 위 텍스트는 TEXT 가 아니라 TEXT_PATH 노드라 collectTextNodes 에서 이미 빠진다.
 
-  const fills = node.fills
-  if (fills === figma.mixed) return { ok: false, reason: { code: 'reject.mixedFill' } }
-  if (!Array.isArray(fills) || fills.length === 0)
-    return { ok: false, reason: { code: 'reject.noFill' } }
-  if (fills.some((paint) => paint.type !== 'SOLID' || paint.visible === false)) {
-    return { ok: false, reason: { code: 'reject.nonSolidFill' } }
+  // A layer with several colours is fine as long as every one of them is a plain solid: the SVG carries
+  // a fill per run and drawRun paints each run with its own.
+  const fillSets =
+    node.fills === figma.mixed
+      ? node.getStyledTextSegments(['fills']).map((segment) => segment.fills)
+      : [node.fills]
+  for (const fills of fillSets) {
+    if (!Array.isArray(fills) || fills.length === 0)
+      return { ok: false, reason: { code: 'reject.noFill' } }
+    if (fills.some((paint) => paint.type !== 'SOLID' || paint.visible === false)) {
+      return { ok: false, reason: { code: 'reject.nonSolidFill' } }
+    }
   }
 
   const strokes = node.strokes

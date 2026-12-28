@@ -1,6 +1,6 @@
 import { formatReason } from '../src/lib/i18n'
 import { JSDOM } from 'jsdom'
-import { PDFDocument, PDFFont, StandardFonts } from 'pdf-lib'
+import { PDFArray, PDFDict, PDFDocument, PDFFont, PDFName, StandardFonts } from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
 
 import { TextRunSource, TextSegment } from '../src/lib/types'
@@ -313,5 +313,62 @@ describe('drawTextLayer — 목록 마커', () => {
     )
 
     expect(pushed).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('drawTextLayer — several colours in one layer', () => {
+  // "Mail [us] now": the link sits mid-line, and Figma emits it after both plain pieces
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg">
+<text fill="#475569" font-family="Test" font-size="12"><tspan x="0" y="10">Mail </tspan><tspan x="40" y="10"> now</tspan></text>
+<text fill="#3B82F6" font-family="Test" font-size="12"><tspan x="28" y="10">us</tspan></text>
+</svg>`
+  const url = 'mailto:us@example.com'
+  const source: TextRunSource = {
+    nodeId: '1:1',
+    characters: 'Mail us now',
+    svg,
+    offset: { x: 0, y: 0 },
+    segments: [
+      segment('Test', 'Regular', 0, 5),
+      { ...segment('Test', 'Regular', 5, 7), hyperlink: { type: 'URL', value: url } },
+      segment('Test', 'Regular', 7, 11)
+    ]
+  }
+
+  it('paints each run with its own colour', async () => {
+    const { page, regular } = await pageWithFonts()
+    const pushed = vi.spyOn(page, 'pushOperators')
+    await drawTextLayer(
+      page,
+      [source],
+      providerWith({ 'Test Regular': { font: regular } }, []),
+      parseXml
+    )
+
+    const colours = pushed.mock.calls.map((operators) =>
+      operators.map(String).find((operator) => operator.endsWith(' rg'))
+    )
+    const rg = (hex: string): string =>
+      [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255).join(' ')
+    expect(colours).toHaveLength(3)
+    expect(colours[0]?.startsWith(rg('475569').slice(0, 6))).toBe(true)
+    expect(colours[2]?.startsWith(rg('3B82F6').slice(0, 6))).toBe(true)
+  })
+
+  it('keeps a link that Figma emits out of reading order', async () => {
+    const { page, regular } = await pageWithFonts()
+    await drawTextLayer(
+      page,
+      [source],
+      providerWith({ 'Test Regular': { font: regular } }, []),
+      parseXml
+    )
+
+    const annots = page.node.Annots()
+    expect(annots?.size()).toBe(1)
+    const link = annots?.lookup(0, PDFDict)
+    expect(String(link?.lookup(PDFName.of('A'), PDFDict).get(PDFName.of('URI')))).toBe(`(${url})`)
+    const rect = link?.lookup(PDFName.of('Rect'), PDFArray).asRectangle()
+    expect(rect?.x).toBeCloseTo(28, 3)
   })
 })

@@ -907,10 +907,6 @@ const MESSAGES = {
     en: 'Rotated or flipped text',
     ko: '회전 또는 반전된 텍스트'
   },
-  'reject.mixedFill': {
-    en: 'Mixed fill settings',
-    ko: '서로 다른 채우기 설정'
-  },
   'reject.noFill': {
     en: 'No fill',
     ko: '채우기 없음'

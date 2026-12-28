@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { screenTextNode } from '../src/main/text'
 
 // screenTextNode 는 fills·textDecoration 의 mixed 판정에 figma.mixed 를 쓴다
-Object.assign(globalThis, { figma: { mixed: Symbol('mixed') } })
+const MIXED = Symbol('mixed')
+Object.assign(globalThis, { figma: { mixed: MIXED } })
+
+type Paint = { type: string; visible?: boolean; color?: { r: number; g: number; b: number } }
 
 type Segment = {
+  fills?: Paint[]
   openTypeFeatures?: Record<string, boolean>
   listOptions?: { type: 'ORDERED' | 'UNORDERED' | 'NONE' }
 }
@@ -100,6 +104,34 @@ describe('screenTextNode — 위첨자·목록', () => {
 
   it('openTypeFeatures·listOptions 가 없는 옛 API 응답도 통과한다', () => {
     expect(screenTextNode(fakeText([{}]))).toEqual({ ok: true })
+  })
+})
+
+describe('screenTextNode — mixed fills', () => {
+  const solid = (r: number): Paint => ({ type: 'SOLID', visible: true, color: { r, g: 0, b: 0 } })
+  const mixed = (...fills: Paint[][]): TextNode =>
+    fakeText(
+      fills.map((paints) => ({ fills: paints })),
+      { fills: MIXED }
+    )
+
+  it('several solid colours in one layer pass', () => {
+    expect(screenTextNode(mixed([solid(0)], [solid(1)]))).toEqual({ ok: true })
+  })
+
+  it('one gradient, hidden or missing fill among them keeps the whole layer outlined', () => {
+    expect(screenTextNode(mixed([solid(0)], [{ type: 'GRADIENT_LINEAR' }]))).toEqual({
+      ok: false,
+      reason: { code: 'reject.nonSolidFill' }
+    })
+    expect(screenTextNode(mixed([solid(0)], [{ ...solid(1), visible: false }]))).toEqual({
+      ok: false,
+      reason: { code: 'reject.nonSolidFill' }
+    })
+    expect(screenTextNode(mixed([solid(0)], []))).toEqual({
+      ok: false,
+      reason: { code: 'reject.noFill' }
+    })
   })
 })
 

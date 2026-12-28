@@ -33,6 +33,8 @@
 // 시작이 0 으로 나와 기준을 잡을 수 없다 — 그런 레이어는 예전처럼 통째로 아웃라인으로
 // 남긴다. 자리를 모르면서 그리는 것보다 낫다.
 
+import { inReadingOrder } from './readingOrder'
+
 /** 한 단계 들여쓰기가 미는 거리(글자 크기 대비). 텍스트 시작 = 이것 × 단계 */
 export const INDENT_STEP = 1.5
 /** 글머리는 거터 한가운데 — 들여쓰기 폭의 절반이다. 크기 5~48 에서 0.7500 으로 일정했다 */
@@ -190,13 +192,13 @@ export function planMarkers(
   // 섞이면 뒤쪽 글자가 먼저 나오는 일이 생긴다(실측: ["bravo charlie 1", "…2", "Alpha "]).
   // 원문과 맞추는 커서는 앞으로만 가므로, 그대로 훑으면 첫 문단을 놓치고 마커가 엉뚱한
   // 줄에 붙는다. 맞추기 전에 읽는 순서(줄 → 왼쪽)로 세운다. 그리는 순서는 그대로다.
-  const inReadingOrder = runs
-    .map((run, runIndex) => ({ run, runIndex }))
-    .sort((a, b) => a.run.y - b.run.y || a.run.x - b.run.x)
+  const ordered = inReadingOrder(
+    runs.map((run, runIndex) => ({ run, runIndex, x: run.x, y: run.y }))
+  )
 
   const heads: Array<{ runIndex: number; at: number; run: MarkerRun }> = []
   let cursor = 0
-  for (const { run, runIndex } of inReadingOrder) {
+  for (const { run, runIndex } of ordered) {
     if (run.text === '') continue
     const located = locate(characters, cursor, run.text)
     if (located === null) continue

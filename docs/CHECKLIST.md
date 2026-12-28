@@ -189,6 +189,8 @@ for a document with nothing to outline; `report=1` for the result card).
 
 - [ ] A single text node mixing Regular and Bold → only the bold part is bold in
       the PDF, and `pdffonts` lists both weights as embedded subsets
+- [ ] A layer with two solid colours and a coloured link mid-sentence exports as
+      real text, each part in its own colour, and the link opens from its own words
 - [ ] `pdftotext` output matches the Figma text, Hangul included
 - [ ] Underlined text keeps its underline (stays as outlines), and the report
       says why
