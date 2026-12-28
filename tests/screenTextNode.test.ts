@@ -135,6 +135,36 @@ describe('screenTextNode — mixed fills', () => {
   })
 })
 
+describe('screenTextNode — underlines', () => {
+  const auto = {
+    textDecorationStyle: 'SOLID',
+    textDecorationOffset: { unit: 'AUTO' },
+    textDecorationThickness: { unit: 'AUTO' },
+    textDecorationColor: { value: 'AUTO' }
+  }
+  const none = { textDecoration: 'NONE' }
+  const verdict = (...segments: Array<Record<string, unknown>>) =>
+    screenTextNode(fakeText(segments as Segment[], { textDecoration: MIXED }))
+
+  it('a plain underline passes, on the whole layer or on part of it', () => {
+    expect(verdict({ textDecoration: 'UNDERLINE', ...auto })).toEqual({ ok: true })
+    expect(verdict(none, { textDecoration: 'UNDERLINE', ...auto }, none)).toEqual({ ok: true })
+  })
+
+  it('strikethrough and customised underlines stay outlined', () => {
+    const rejected = { ok: false, reason: { code: 'reject.decorated' } }
+    expect(verdict(none, { textDecoration: 'STRIKETHROUGH' })).toEqual(rejected)
+    for (const custom of [
+      { textDecorationStyle: 'WAVY' },
+      { textDecorationOffset: { unit: 'PIXELS', value: 2 } },
+      { textDecorationThickness: { unit: 'PERCENT', value: 10 } },
+      { textDecorationColor: { value: { type: 'SOLID', color: { r: 1, g: 0, b: 0 } } } }
+    ]) {
+      expect(verdict({ textDecoration: 'UNDERLINE', ...auto, ...custom })).toEqual(rejected)
+    }
+  })
+})
+
 describe('screenTextNode — 합성 상태', () => {
   const plain: Segment[] = [{ listOptions: { type: 'NONE' } }]
   const code = (node: TextNode, root?: FakeParent): string | null => {

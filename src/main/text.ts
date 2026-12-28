@@ -62,10 +62,12 @@ export function screenTextNode(
     return { ok: false, reason: { code: 'reject.effects' } }
   }
 
-  // 밑줄·취소선은 fill 과 함께 지워지는데 다시 그리는 코드가 아직 없다.
-  // 조용히 사라지게 두느니 아웃라인으로 남긴다 — 모양은 원본 그대로다.
-  const decoration = node.textDecoration
-  if (decoration === figma.mixed || decoration !== 'NONE') {
+  // Hiding the node hides its underline too, so it is redrawn (lib/underline). Only the plain underline
+  // has been measured: strikethrough and custom style, offset, thickness or colour stay outlined.
+  if (
+    node.textDecoration !== 'NONE' &&
+    !node.getStyledTextSegments([...DECORATION]).every(isPlain)
+  ) {
     return { ok: false, reason: { code: 'reject.decorated' } }
   }
 
@@ -91,6 +93,26 @@ export function screenTextNode(
   }
 
   return { ok: true }
+}
+
+const DECORATION = [
+  'textDecoration',
+  'textDecorationStyle',
+  'textDecorationOffset',
+  'textDecorationThickness',
+  'textDecorationColor'
+] as const satisfies ReadonlyArray<keyof Omit<StyledTextSegment, 'characters' | 'start' | 'end'>>
+
+/** No decoration, or an underline with everything left on automatic. The details are null without one */
+function isPlain(segment: Pick<StyledTextSegment, (typeof DECORATION)[number]>): boolean {
+  if (segment.textDecoration === 'NONE') return true
+  return (
+    segment.textDecoration === 'UNDERLINE' &&
+    (segment.textDecorationStyle ?? 'SOLID') === 'SOLID' &&
+    (segment.textDecorationOffset?.unit ?? 'AUTO') === 'AUTO' &&
+    (segment.textDecorationThickness?.unit ?? 'AUTO') === 'AUTO' &&
+    (segment.textDecorationColor?.value ?? 'AUTO') === 'AUTO'
+  )
 }
 
 function isNormalBlend(mode: BlendMode): boolean {
@@ -179,6 +201,7 @@ export async function extractText(
         'fills',
         'letterSpacing',
         'textDecoration',
+        'textDecorationSkipInk',
         'textCase',
         'hyperlink',
         'openTypeFeatures',
@@ -201,6 +224,7 @@ export async function extractText(
           value: segment.letterSpacing.value
         },
         textDecoration: String(segment.textDecoration),
+        underlineSkipInk: segment.textDecorationSkipInk === true,
         listType: segment.listOptions?.type ?? 'NONE',
         indentation: segment.indentation ?? 0,
         textCase: String(segment.textCase),

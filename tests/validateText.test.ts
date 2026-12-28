@@ -90,3 +90,28 @@ describe('validateSources — 폰트 판 대조', () => {
     expect(outcome.eligible).toEqual(['a'])
   })
 })
+
+describe('validateSources — underlines', () => {
+  const underlinedSource = (characters: string): TextRunSource => ({
+    ...source('a', 'Lined'),
+    characters,
+    segments: [{ ...segment('Lined', 'Regular'), textDecoration: 'UNDERLINE' }]
+  })
+  const post = { underlinePosition: -100, underlineThickness: 50 }
+  const validate = (characters: string) =>
+    validateSources([underlinedSource(characters)], [], undefined, parseXml)
+
+  it('passes when the underlined letters are found and the font has an underline', async () => {
+    probes.set('Lined Regular', { ...fakeProbe(600), post })
+    expect((await validate('ABCDE')).eligible).toEqual(['a'])
+  })
+
+  it('keeps the layer outlined when its underline could not be put back', async () => {
+    probes.set('Lined Regular', { ...fakeProbe(600), post })
+    const upperCased = await validate('abcde') // Figma applied upper case, the run says ABCDE
+    expect(upperCased.rejected).toEqual([{ nodeId: 'a', reason: { code: 'reject.decorated' } }])
+
+    probes.set('Lined Regular', fakeProbe(600)) // no post table
+    expect((await validate('ABCDE')).rejected).toHaveLength(1)
+  })
+})

@@ -4,8 +4,9 @@
 // 줄바꿈 처리 차이 때문에 그리는 시점에 커버리지가 어긋날 수 있다.
 
 import { styleForRun } from '../lib/runStyle'
-import { codePointsOf, parseSvgText, ParseXml } from '../lib/svgText'
+import { codePointsOf, parseSvgText, ParseXml, SvgRun } from '../lib/svgText'
 import { inkWidthOf, widthMismatch } from '../lib/textMetrics'
+import { underlineBand, underlinesPlaceable } from '../lib/underline'
 import { Reason, StoredFont, TextRunSource } from '../lib/types'
 import { checkCoverage, missingCodePoints, probeFont } from './fontSource'
 
@@ -60,6 +61,21 @@ async function findDifferingFonts(
   return differing
 }
 
+/** Every underline of the layer can be put back: its letters are found and the fonts say where it goes */
+async function canUnderline(
+  source: TextRunSource,
+  runs: readonly SvgRun[],
+  fonts: ReadonlyArray<{ family: string; style: string }>
+): Promise<boolean> {
+  if (!source.segments.some((segment) => segment.textDecoration === 'UNDERLINE')) return true
+  if (!underlinesPlaceable(source.characters, source.segments, runs)) return false
+  for (const { family, style } of fonts) {
+    const probe = await probeFont({ family, style })
+    if (probe === undefined || underlineBand(probe, family) === null) return false
+  }
+  return true
+}
+
 export async function validateSources(
   sources: readonly TextRunSource[],
   available: readonly StoredFont[],
@@ -109,6 +125,10 @@ export async function validateSources(
         reason = result.reason
         break
       }
+    }
+
+    if (reason === null && !(await canUnderline(source, runs, [...families.values()]))) {
+      reason = { code: 'reject.decorated' }
     }
 
     if (reason === null) outcome.eligible.push(source.nodeId)

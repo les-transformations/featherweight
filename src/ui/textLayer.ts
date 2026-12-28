@@ -3,6 +3,7 @@
 import {
   beginText,
   endText,
+  fill,
   PDFArray,
   PDFDocument,
   PDFFont,
@@ -14,6 +15,7 @@ import {
   PDFString,
   popGraphicsState,
   pushGraphicsState,
+  rectangle,
   setCharacterSpacing,
   setFillingRgbColor,
   setFontAndSize,
@@ -34,6 +36,15 @@ import { hasRtlListParagraph, MarkerPlan, planMarkers } from '../lib/listMarker'
 import { inReadingOrder } from '../lib/readingOrder'
 import { LinkSpan, linkSpansForRun, locateRun } from '../lib/textLinks'
 import { inkOffsets } from '../lib/textMetrics'
+import {
+  cutGaps,
+  inkInBand,
+  Interval,
+  UnderlineBand,
+  underlineBand,
+  UnderlineSpan,
+  underlineSpansForRun
+} from '../lib/underline'
 import { FontRef, Reason, StoredFont, TextRunSource } from '../lib/types'
 import { createProbe, factsOf, FontProbe, pdfLibFontkit } from './fontkitAdapter'
 
@@ -179,7 +190,7 @@ export async function drawTextLayer(
     }
 
     // 전부 그릴 수 있는지 먼저 확인하고, 확인이 끝난 뒤에만 그린다
-    const planned: Array<{ run: SvgRun; chunks: DrawChunk[] }> = []
+    const planned: Array<{ run: SvgRun; chunks: DrawChunk[]; band: UnderlineBand | null }> = []
     const substituted = new Map<string, Set<string>>()
     let reason: Reason | null = null
 
@@ -191,6 +202,7 @@ export async function drawTextLayer(
         break
       }
 
+      const band = underlineBand(resolved.probe, style.family)
       const missing = resolved.covers(codePointsOf([run]))
       if (missing.length === 0) {
         const solo = [
@@ -202,7 +214,7 @@ export async function drawTextLayer(
             features: style.features
           }
         ]
-        planned.push({ run: penPlaced(run, solo), chunks: solo })
+        planned.push({ run: penPlaced(run, solo), chunks: solo, band })
         continue
       }
 
@@ -241,7 +253,7 @@ export async function drawTextLayer(
           features: chunk.fallback ? {} : style.features
         }
       })
-      planned.push({ run: penPlaced(run, chunks), chunks })
+      planned.push({ run: penPlaced(run, chunks), chunks, band })
     }
 
     if (reason !== null) {
@@ -252,22 +264,46 @@ export async function drawTextLayer(
       result.substitutions.push({ nodeId: source.nodeId, family, chars: [...chars] })
     }
 
-    const placed = planned.map(({ run, chunks }) => ({
-      run,
-      x: run.x,
-      y: run.y,
-      positions: drawRun(page, run, source.offset, pageHeight, chunks)
-    }))
+    const placed = inReadingOrder(
+      planned.map(({ run, chunks, band }) => ({
+        run,
+        chunks,
+        band,
+        x: run.x,
+        y: run.y,
+        positions: drawRun(page, run, source.offset, pageHeight, chunks)
+      }))
+    )
 
-    let cursor = 0
-    for (const { run, positions } of options.links ? inReadingOrder(placed) : []) {
+    let linkCursor = 0
+    let underlineCursor = 0
+    placed.forEach(({ run, chunks, band, positions }, index) => {
       // 마커는 원문에 없는 글자다 — 링크를 찾겠다고 원문에서 뒤지면 `1.` 같은 것이 엉뚱한
       // 자리에 맞아 커서가 앞질러 가고, 그다음 줄들의 링크가 통째로 밀린다
-      if (markerAnchorOf(run) !== undefined) continue
-      const { spans, next } = linkSpansForRun(source.characters, cursor, run.text, source.segments)
-      cursor = next
-      for (const span of spans) addLink(page, run, source.offset, pageHeight, positions, span)
-    }
+      if (markerAnchorOf(run) !== undefined) return
+
+      const lines = underlineSpansForRun(
+        source.characters,
+        underlineCursor,
+        run.text,
+        source.segments
+      )
+      underlineCursor = lines.next
+      const endsLine = placed[index + 1]?.y !== run.y
+      if (band !== null) {
+        for (const span of lines.spans) {
+          const bars = underlineBars(run, chunks, positions, span, band, endsLine)
+          drawUnderline(page, run, source.offset, pageHeight, bars, band)
+        }
+      }
+
+      if (!options.links) return
+      const links = linkSpansForRun(source.characters, linkCursor, run.text, source.segments)
+      linkCursor = links.next
+      for (const span of links.spans) {
+        addLink(page, run, source.offset, pageHeight, positions, span)
+      }
+    })
     result.drawn += 1
   }
 
@@ -301,6 +337,91 @@ function addLink(
     A: { Type: 'Action', S: 'URI', URI: PDFString.of(span.url) }
   })
   page.node.addAnnot(context.register(annot))
+}
+
+/** The pieces of one underline in page coordinates, gaps cut */
+function underlineBars(
+  run: SvgRun,
+  chunks: readonly DrawChunk[],
+  positions: readonly number[],
+  span: UnderlineSpan,
+  band: UnderlineBand,
+  endsLine: boolean
+): Interval[] {
+  let end = span.end
+  let trailing = 0
+  if (endsLine && end === run.text.length) {
+    // A space left hanging where the line wraps is not underlined
+    while (end > span.start && /\s/u.test(run.text[end - 1])) end -= 1
+    // Figma puts no letter spacing after the last letter of a line, drawRun does
+    if (end === run.text.length) trailing = run.letterSpacing
+  }
+  if (end <= span.start) return []
+
+  const whole = { from: positions[span.start], to: positions[end] - trailing }
+  if (!span.skipInk) return cutGaps(whole, [])
+
+  const clearance = band.thickness * run.fontSize
+  const gaps = inkCrossings(run, chunks, positions, band).map((ink) => ({
+    from: ink.from - clearance,
+    to: ink.to + clearance
+  }))
+  return cutGaps(whole, gaps)
+}
+
+/** Where the glyphs of a run cross the underline, in page coordinates */
+function inkCrossings(
+  run: SvgRun,
+  chunks: readonly DrawChunk[],
+  positions: readonly number[],
+  band: UnderlineBand
+): Interval[] {
+  const crossings: Interval[] = []
+  let unit = 0
+  for (const chunk of chunks) {
+    const plan = planChunk(chunk, run.fontSize)
+    const upem = chunk.probe.unitsPerEm
+    let pen = positions[unit]
+    let at = unit
+    plan.layout.glyphs.forEach((glyph, index) => {
+      if (plan.kerned) {
+        pen = positions[at]
+        at += plan.chars[index].length
+      }
+      const ink = inkInBand(
+        glyph.path.commands,
+        -(band.top + band.thickness) * upem,
+        -band.top * upem
+      )
+      if (ink !== null) {
+        crossings.push({ from: pen + ink.from * plan.scale, to: pen + ink.to * plan.scale })
+      }
+      if (!plan.kerned) pen += glyph.advanceWidth * plan.scale + run.letterSpacing
+    })
+    unit += chunk.text.length
+  }
+  return crossings
+}
+
+function drawUnderline(
+  page: PDFPage,
+  run: SvgRun,
+  offset: { x: number; y: number },
+  pageHeight: number,
+  bars: readonly Interval[],
+  band: UnderlineBand
+): void {
+  if (bars.length === 0) return
+  const thickness = band.thickness * run.fontSize
+  const bottom = pageHeight - snappedBaseline(offset, run) - band.top * run.fontSize - thickness
+  page.pushOperators(
+    pushGraphicsState(),
+    ...opacityOperators(page, run),
+    setFillingRgbColor(run.fill.r, run.fill.g, run.fill.b),
+    ...bars.map(({ from, to }) => rectangle(from, bottom, to - from, thickness)),
+    fill(),
+    popGraphicsState()
+  )
 }
 
 /** 대체 후보 순서대로 — 빠진 글자를 전부 덮는 첫 폰트 */
@@ -404,6 +525,15 @@ function snappedBaseline(offset: { x: number; y: number }, run: SvgRun): number 
   return Math.round(offset.y + run.y)
 }
 
+function opacityOperators(page: PDFPage, run: SvgRun): PDFOperator[] {
+  if (run.opacity >= 1) return []
+  const state = page.node.newExtGState(
+    'GS',
+    page.doc.context.obj({ Type: 'ExtGState', ca: run.opacity, CA: run.opacity })
+  )
+  return [setGraphicsState(state)]
+}
+
 function drawRun(
   page: PDFPage,
   run: SvgRun,
@@ -419,14 +549,7 @@ function drawRun(
   const totalPoints = [...run.text].length
   const positions = new Array<number>(run.text.length + 1).fill(startX)
 
-  const ops: PDFOperator[] = [pushGraphicsState()]
-  if (run.opacity < 1) {
-    const state = page.node.newExtGState(
-      'GS',
-      page.doc.context.obj({ Type: 'ExtGState', ca: run.opacity, CA: run.opacity })
-    )
-    ops.push(setGraphicsState(state))
-  }
+  const ops: PDFOperator[] = [pushGraphicsState(), ...opacityOperators(page, run)]
   // characterSpacing 은 drawText 옵션이 아니다. PDF 연산자로 직접 건다.
   if (spacing !== 0) ops.push(setCharacterSpacing(spacing))
   ops.push(setFillingRgbColor(run.fill.r, run.fill.g, run.fill.b))

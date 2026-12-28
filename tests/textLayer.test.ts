@@ -372,3 +372,51 @@ describe('drawTextLayer — several colours in one layer', () => {
     expect(rect?.x).toBeCloseTo(28, 3)
   })
 })
+
+describe('drawTextLayer — underlines', () => {
+  const underlinedLink = (end: string): TextRunSource => ({
+    nodeId: '1:1',
+    characters: `Mail us${end}`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg">
+<text fill="black" font-family="Inter" font-size="28.16" letter-spacing="-1"><tspan x="0" y="100">Mail </tspan>${end === '' ? '' : `<tspan x="90" y="100">${end}</tspan>`}</text>
+<text fill="#3B82F6" font-family="Inter" font-size="28.16" letter-spacing="-1"><tspan x="60" y="100">us</tspan></text>
+</svg>`,
+    offset: { x: 0, y: 0 },
+    segments: [
+      segment('Inter', 'Regular', 0, 5),
+      { ...segment('Inter', 'Regular', 5, 7), textDecoration: 'UNDERLINE' },
+      ...(end === '' ? [] : [segment('Inter', 'Regular', 7, 7 + end.length)])
+    ]
+  })
+
+  async function bars(source: TextRunSource): Promise<number[][]> {
+    const { page, regular } = await pageWithFonts()
+    const pushed = vi.spyOn(page, 'pushOperators')
+    await drawTextLayer(
+      page,
+      [source],
+      providerWith({ 'Inter Regular': { font: regular } }, []),
+      parseXml
+    )
+    return pushed.mock.calls
+      .flat()
+      .map(String)
+      .filter((operator) => operator.endsWith(' re'))
+      .map((operator) => operator.split(' ').slice(0, 4).map(Number))
+  }
+
+  it('draws one line under the underlined words only, 560/2816 em below the baseline', async () => {
+    const [bar, ...rest] = await bars(underlinedLink(' now'))
+    expect(rest).toEqual([])
+    const [x, y, , height] = bar
+    expect(x).toBeCloseTo(60, 3)
+    expect(height).toBeCloseTo(1.92, 3)
+    expect(y + height).toBeCloseTo(842 - 100 - 5.6, 3)
+  })
+
+  it('leaves out the letter spacing after the last letter of a line, and only there', async () => {
+    const [[, , inside]] = await bars(underlinedLink(' now'))
+    const [[, , atEnd]] = await bars(underlinedLink(''))
+    expect(atEnd - inside).toBeCloseTo(1, 3)
+  })
+})

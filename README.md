@@ -150,8 +150,9 @@ and why, and clicking a reason selects them on canvas:
 - Rotated or flipped text, text on a path
 - Text with gradient/image fills, strokes, or effects (shadow, blur). Several solid
   colours in one layer are fine
-- Underlined or struck-through text (redrawing those isn't implemented yet —
-  better an outline than a silently dropped underline)
+- Struck-through text, and underlines with a custom style, offset, thickness or
+  colour (only the standard underline is redrawn so far — better an outline than
+  a silently dropped line)
 - Text used as a mask or inside a masked group, text with a blend mode, text
   inside a translucent layer, under a layer blur or an unfilled shadow, or
   running outside a clipping frame — redrawn text can't take part in that
@@ -269,7 +270,7 @@ Featherweight는 텍스트 자체를 고치고, 파일을 필요한 크기로 �
 - 직접 넣은 폰트는 그대로 임베드됩니다. 정적 TTF·OTF, 굵기마다 한 파일씩(가변
   폰트 불가). 그 폰트의 라이선스가 문서 임베딩을 허용하는지는 직접 확인하셔야
   합니다. 자동으로 받는 폰트는 전부 SIL OFL이라 임베딩이 허용됩니다.
-- 회전된 텍스트, 그라데이션·선·효과가 있는 텍스트, 밑줄 텍스트는 원래 아웃라인을
+- 회전된 텍스트, 그라데이션·선·효과가 있는 텍스트, 취소선 텍스트는 원래 아웃라인을
   유지합니다(의도한 동작이고, 조용히 바꾸지 않습니다). 시작 탭이 내보내기 전에
   어느 것인지 알려 줍니다.
 - 텍스트는 추출 가능한 형태로 들어가지만 특정 ATS의 파싱 결과를 보장하지는

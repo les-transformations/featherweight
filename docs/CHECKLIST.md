@@ -192,7 +192,9 @@ for a document with nothing to outline; `report=1` for the result card).
 - [ ] A layer with two solid colours and a coloured link mid-sentence exports as
       real text, each part in its own colour, and the link opens from its own words
 - [ ] `pdftotext` output matches the Figma text, Hangul included
-- [ ] Underlined text keeps its underline (stays as outlines), and the report
+- [ ] Underlined text exports as real text with its underline where Figma draws it,
+      including the gaps around descenders when Skip ink is on
+- [ ] Strikethrough and customised underlines stay as outlines, and the report
       says why
 - [ ] A layer with superscript/subscript text (e.g. "1st, 2nd" with Position:
       Superscript) stays as outlines and looks exactly as in Figma; the

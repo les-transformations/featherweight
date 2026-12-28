@@ -915,7 +915,7 @@ const MESSAGES = {
     en: 'Gradient or image fill',
     ko: '그라데이션 또는 이미지 채우기'
   },
-  // node.strokes 다 — 밑줄·취소선(reject.decorated)과 다른 것이다.
+  // node.strokes 다 — 취소선(reject.decorated)과 다른 것이다.
   // Figma 속성 패널의 이름(Stroke)을 병기해야 어느 값을 지워야 할지 찾을 수 있다.
   'reject.stroked': {
     en: 'Stroke on the text',
@@ -926,8 +926,8 @@ const MESSAGES = {
     ko: '그림자 또는 흐림 효과 적용'
   },
   'reject.decorated': {
-    en: 'Underline or strikethrough',
-    ko: '밑줄 또는 취소선'
+    en: 'Strikethrough or custom underline',
+    ko: '취소선 또는 사용자 지정 밑줄'
   },
   'font.metricsDiffer': {
     en: 'Text width for {family} {style} differs from Figma by {percent}%. The text will remain outlined to preserve its appearance.',

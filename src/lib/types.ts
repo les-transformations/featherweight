@@ -136,6 +136,8 @@ export type TextSegment = {
   fills: RGBA[]
   letterSpacing: { unit: 'PIXELS' | 'PERCENT'; value: number }
   textDecoration: string
+  /** Underline leaves gaps around descenders (Figma: Skip ink) */
+  underlineSkipInk?: boolean
   textCase: string
   hyperlink: { type: 'URL'; value: string } | null
   /**
