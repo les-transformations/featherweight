@@ -1,10 +1,11 @@
 import { t } from '../src/lib/i18n'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, PDFName } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 
 import {
   AUTHOR,
   CREATOR,
+  LANGUAGE,
   measureImages,
   MergeMeta,
   MergePart,
@@ -79,6 +80,7 @@ describe('mergePdfs', () => {
     expect(out.getAuthor()).toBe(AUTHOR)
     expect(out.getCreator()).toBe(CREATOR)
     expect(out.getProducer()).toBe(PRODUCER)
+    expect(String(out.catalog.get(PDFName.of('Lang')))).toBe(`(${LANGUAGE})`)
     expect(out.getCreationDate()?.getTime()).toBe(CREATED_AT.getTime())
   })
 

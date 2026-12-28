@@ -22,6 +22,7 @@ import {
   StoredFont,
   ToastHandler
 } from '../lib/types'
+import { pdfTitle } from '../lib/fileName'
 import { formatBytes } from '../lib/fontStore'
 import { formatReason, t } from '../lib/i18n'
 import { processedImagesArePresent } from '../lib/pdfIntegrity'
@@ -178,7 +179,7 @@ export function useExport(
       let cache: FontCache | null = null
 
       return await mergePdfs(collected, {
-        title: fileName.replace(/\.pdf$/i, ''),
+        title: pdfTitle(fileName),
         createdAt: new Date(),
         ownImageSizes: ownImageSizes(),
         drawText: wantsText.current

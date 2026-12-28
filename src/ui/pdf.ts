@@ -13,6 +13,7 @@ import {
   PDFStream
 } from 'pdf-lib'
 
+import { PLUGIN_VERSION } from './buildInfo'
 import { DrawResult, DrawSubstitution } from './textLayer'
 
 export type MergePart = { index: number; bytes: Uint8Array }
@@ -87,7 +88,9 @@ export type OutlineCost = {
 /** Document properties of every exported PDF. macOS shows them as Author, Content creator and Encoding software */
 export const AUTHOR = 'Creatives at Suraasa'
 export const CREATOR = 'Suraasa'
-export const PRODUCER = 'Featherweight via Figma'
+export const PRODUCER = `Featherweight ${PLUGIN_VERSION} via Figma`
+/** Tells screen readers how to pronounce the text */
+export const LANGUAGE = 'en'
 
 /**
  * 부분 PDF 들을 index 순으로 이어 붙인다.
@@ -126,6 +129,7 @@ export async function mergePdfs(
   out.setAuthor(AUTHOR)
   out.setCreator(CREATOR)
   out.setProducer(PRODUCER)
+  out.setLanguage(LANGUAGE)
   out.setCreationDate(meta.createdAt)
   out.setModificationDate(meta.createdAt)
 

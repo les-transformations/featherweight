@@ -48,6 +48,12 @@ export function suggestFileName(
   return `${sanitizeFileName(base)}_${timeStamp(now)}`
 }
 
+/** The PDF's title: the file name without its extension and the timestamp suggestFileName adds */
+export function pdfTitle(fileName: string): string {
+  const name = fileName.replace(/\.pdf$/i, '')
+  return name.replace(/_\d{14}$/, '') || name
+}
+
 /** 20260821133911 — 숫자만, 초까지. 연속으로 내보내도 겹치지 않고 이름순이 시간순이다. */
 export function timeStamp(now: Date): string {
   const pad = (value: number): string => String(value).padStart(2, '0')

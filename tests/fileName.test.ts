@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { pdfFileName, sanitizeFileName, suggestFileName } from '../src/lib/fileName'
+import { pdfFileName, pdfTitle, sanitizeFileName, suggestFileName } from '../src/lib/fileName'
 import { isTimeoutError, withTimeout } from '../src/lib/withTimeout'
 
 describe('sanitizeFileName', () => {
@@ -50,6 +50,19 @@ describe('pdfFileName', () => {
   it('확장자를 붙인다', () => {
     expect(pdfFileName('포트폴리오')).toBe('포트폴리오.pdf')
     expect(pdfFileName('a/b')).toBe('a b.pdf')
+  })
+})
+
+describe('pdfTitle', () => {
+  it('drops the extension and the timestamp of a suggested name', () => {
+    const suggested = suggestFileName(['a', 'b'], "Learner's Handbook", new Date(2026, 11, 28))
+    expect(pdfTitle(`${suggested}.pdf`)).toBe("Learner's Handbook")
+  })
+
+  it('leaves other names and other numbers alone', () => {
+    expect(pdfTitle('Handbook_2026.pdf')).toBe('Handbook_2026')
+    expect(pdfTitle('Handbook')).toBe('Handbook')
+    expect(pdfTitle('_20261228144031.pdf')).toBe('_20261228144031')
   })
 })
 
