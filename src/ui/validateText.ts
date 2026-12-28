@@ -4,6 +4,7 @@ import { inkWidthOf, widthMismatch } from '../lib/textMetrics'
 import { underlineBand, underlinesPlaceable } from '../lib/underline'
 import { Reason, StoredFont, TextRunSource } from '../lib/types'
 import { checkCoverage, missingCodePoints, probeFont } from './fontSource'
+import { markersOf } from './listMarkers'
 
 export type ValidationOutcome = {
   eligible: string[]
@@ -64,6 +65,14 @@ async function canUnderline(
   return true
 }
 
+async function canNumber(source: TextRunSource, runs: readonly SvgRun[]): Promise<boolean> {
+  const markers = await markersOf(source, runs, (run) => {
+    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily)
+    return probeFont({ family: style.family, style: style.style })
+  })
+  return markers !== null
+}
+
 export async function validateSources(
   sources: readonly TextRunSource[],
   available: readonly StoredFont[],
@@ -117,6 +126,9 @@ export async function validateSources(
 
     if (reason === null && !(await canUnderline(source, runs, [...families.values()]))) {
       reason = { code: 'reject.decorated' }
+    }
+    if (reason === null && !(await canNumber(source, runs))) {
+      reason = { code: 'reject.listNumber' }
     }
 
     if (reason === null) outcome.eligible.push(source.nodeId)

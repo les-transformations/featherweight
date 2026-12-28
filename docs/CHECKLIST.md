@@ -191,6 +191,8 @@ for a document with nothing to outline; `report=1` for the result card).
       the PDF, and `pdffonts` lists both weights as embedded subsets
 - [ ] A layer with two solid colours and a coloured link mid-sentence exports as
       real text, each part in its own colour, and the link opens from its own words
+- [ ] A numbered list that starts at 5, continues in another text box, or has nested levels shows the
+      same numbers as Figma
 - [ ] `pdftotext` output matches the Figma text
 - [ ] Underlined text exports as real text with its underline where Figma draws it,
       including the gaps around descenders when Skip ink is on

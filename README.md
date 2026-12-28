@@ -76,6 +76,8 @@ drawings, which made the file bigger.
   letters like "p" and "g".
 - **Unusual paragraph types.** Pasted text can contain a paragraph type that Figma does not share with
   plugins. The rest of the text box no longer suffers for it.
+- **List numbers.** Numbered lists show the same number as in Figma, also when a list starts at another
+  number than 1 or has nested levels like "a." and "i.". Before, those could come out as "1.".
 - **Suraasa's details on every PDF.** Author is "Creatives at Suraasa", content creator is "Suraasa", and
   encoding software is "Featherweight" with its version. The title is the document name, and the
   language is set to English.
@@ -104,6 +106,7 @@ them, and clicking one selects it in Figma.
 - Superscript and subscript
 - Text in a mask, with a blend mode, inside a see-through layer, or cut off by its frame
 - Text in a font the plugin can't get
+- Numbered lists whose numbers the plugin can't read for certain
 
 ## Privacy
 

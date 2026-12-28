@@ -192,6 +192,18 @@ export async function extractText(
       )
     }))
 
+    const outline = segments.some((segment) => segment.listType === 'ORDERED')
+      ? await withTimeout(
+          node.exportAsync({
+            format: 'SVG_STRING',
+            svgOutlineText: true,
+            useAbsoluteBounds: true
+          }),
+          SVG_TIMEOUT_MS,
+          node.name
+        )
+      : undefined
+
     const fontRefs = segments.map((segment) => segment.fontName)
 
     const render = node.absoluteRenderBounds
@@ -206,6 +218,7 @@ export async function extractText(
         nodeId: node.id,
         characters: node.characters,
         svg,
+        ...(outline === undefined ? {} : { outline }),
         offset: { x: box.x - frameBox.x, y: box.y - frameBox.y },
         segments,
         ...(inkWidth === undefined ? {} : { inkWidth })

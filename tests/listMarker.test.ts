@@ -5,10 +5,8 @@ import {
   INDENT_STEP,
   hasRtlListParagraph,
   isRtlParagraph,
-  itemNumbers,
   planMarkers,
   markerInkAnchor,
-  markerText,
   startsParagraph
 } from '../src/lib/listMarker'
 
@@ -18,27 +16,6 @@ describe('counting paragraphs', () => {
     expect(startsParagraph(s, 0)).toBe(true)
     expect(startsParagraph(s, 2)).toBe(true)
     expect(startsParagraph(s, 1)).toBe(false)
-  })
-})
-
-describe('numbering', () => {
-  it('counts from 1 within a level', () => {
-    expect(itemNumbers([1, 1, 1])).toEqual([1, 2, 3])
-  })
-
-  it('nested levels count on their own and restart after a shallower one', () => {
-    expect(itemNumbers([1, 2, 2, 1, 2])).toEqual([1, 1, 2, 2, 1])
-  })
-
-  it('a paragraph that is not a list item breaks the count', () => {
-    expect(itemNumbers([1, 1, 0, 1])).toEqual([1, 2, 0, 1])
-  })
-})
-
-describe('marker text', () => {
-  it('numbers include the full stop, bullets are a middle dot', () => {
-    expect(markerText('ORDERED', 3)).toBe('3.')
-    expect(markerText('UNORDERED', 3)).toBe('•')
   })
 })
 
@@ -106,7 +83,7 @@ describe('planMarkers: one per paragraph, not per line', () => {
     expect(plans.every((p) => p.text === '•')).toBe(true)
   })
 
-  it('numbers follow the paragraphs', () => {
+  it('numbered items are left open, their number is read from the outlines', () => {
     const characters = '\ud558\ub098\n\ub458\n\uc14b'
     const runs = [
       { text: '\ud558\ub098', x: 18, y: 40, fontSize: 12 },
@@ -114,11 +91,12 @@ describe('planMarkers: one per paragraph, not per line', () => {
       { text: '\uc14b', x: 18, y: 60, fontSize: 12 }
     ]
     const plans = planMarkers(characters, [seg(0, 8, 'ORDERED')], runs, locateRun)
-    expect(plans.map((p) => p.text)).toEqual(['1.', '2.', '3.'])
+    expect(plans.map((p) => p.text)).toEqual([null, null, null])
+    expect(plans.map((p) => p.continues)).toEqual([false, true, true])
     expect(plans.every((p) => p.edge === 'right')).toBe(true)
   })
 
-  it('nested levels count on their own', () => {
+  it('only an item right below one on the same level continues it', () => {
     const characters = '\ud558\ub098\n\uc548\ud558\ub098\n\ub458'
     const runs = [
       { text: '\ud558\ub098', x: 18, y: 70, fontSize: 12 },
@@ -127,7 +105,8 @@ describe('planMarkers: one per paragraph, not per line', () => {
     ]
     const segments = [seg(0, 3, 'ORDERED', 1), seg(3, 7, 'ORDERED', 2), seg(7, 9, 'ORDERED', 1)]
     const plans = planMarkers(characters, segments, runs, locateRun)
-    expect(plans.map((p) => p.text)).toEqual(['1.', '1.', '2.'])
+    expect(plans.map((p) => p.level)).toEqual([1, 2, 1])
+    expect(plans.map((p) => p.continues)).toEqual([false, false, false])
   })
 
   it('skips paragraphs that are not list items', () => {

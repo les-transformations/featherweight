@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { TextRunSource, TextSegment } from '../src/lib/types'
 import { FontProbe } from '../src/ui/fontkitAdapter'
 import { drawTextLayer, FontProvider } from '../src/ui/textLayer'
+import { probeOf, sourceOf } from './fixtures/listNumbers'
 
 const parseXml = (svg: string): Document =>
   new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document
@@ -197,36 +198,35 @@ describe('drawTextLayer: list markers', () => {
     expect(pushed).toHaveBeenCalledTimes(5)
   })
 
-  it('skips wrapped lines and counts up per paragraph', async () => {
-    async function dump(listType: 'UNORDERED' | 'ORDERED'): Promise<string[]> {
-      const { page, regular } = await pageWithFonts()
-      const provider = providerWith({ 'Test Regular': { font: regular } }, [])
-      const groups: string[] = []
-      vi.spyOn(page, 'pushOperators').mockImplementation(function (this: unknown, ...ops) {
-        groups.push(ops.map(String).join(' '))
-        return undefined as never
-      })
-      await drawTextLayer(page, [listSource(listType)], provider, parseXml, {
-        links: false,
-        glyphFallback: false
-      })
-      return groups
+  it('draws the numbers Figma shows, in front of each item', async () => {
+    const { page, regular } = await pageWithFonts()
+    const provider: FontProvider = {
+      get: async () => ({ ok: true, font: regular, probe: probeOf('Inter Bold'), covers: () => [] })
     }
+    const groups: string[] = []
+    vi.spyOn(page, 'pushOperators').mockImplementation(function (this: unknown, ...ops) {
+      groups.push(ops.map(String).join(' '))
+      return undefined as never
+    })
+    const options = { links: false, glyphFallback: false }
+    const seventh = sourceOf('inter-bold-long', 6)
+    const result = await drawTextLayer(page, [seventh], provider, parseXml, options)
 
-    const hex = (group: string): string => (group.match(/<([0-9A-Fa-f]+)>/) ?? ['', ''])[1]
-    const x = (group: string): number => Number((group.match(/1 0 0 1 ([-\d.]+) /) ?? ['', '0'])[1])
+    expect(result.fallbacks).toEqual([])
+    const text = (group: string): string =>
+      [...group.matchAll(/<([0-9A-Fa-f]+)>/g)].map(([, hex]) => hex).join('')
+    expect(groups.map(text)).toEqual(['372E', '49']) // "7." and "I"
+  })
 
-    const ordered = await dump('ORDERED')
-    expect(ordered).toHaveLength(5)
-    expect(hex(ordered[0])).toBe('312E') // "1."
-    expect(hex(ordered[3])).toBe('322E') // "2."
-    expect(hex(ordered[1])).toBe('4142')
-    expect(hex(ordered[2])).toBe('6364')
-    expect(x(ordered[0])).toBeCloseTo(13.2, 2)
-    expect(x(ordered[1])).toBe(18)
+  it('a list whose numbers can not be read stays outlined as a whole', async () => {
+    const { page, regular } = await pageWithFonts()
+    const provider = providerWith({ 'Test Regular': { font: regular } }, [])
+    const pushed = vi.spyOn(page, 'pushOperators')
 
-    const bullets = await dump('UNORDERED')
-    expect(hex(bullets[0])).toBe(hex(bullets[3]))
+    const result = await drawTextLayer(page, [listSource('ORDERED')], provider, parseXml)
+
+    expect(result.fallbacks).toEqual([{ nodeId: '1:2', reason: { code: 'reject.listNumber' } }])
+    expect(pushed).not.toHaveBeenCalled()
   })
 
   it('measures the ink with the fallback font when the marker uses it', async () => {

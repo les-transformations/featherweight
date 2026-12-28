@@ -13,26 +13,6 @@ export function startsParagraph(characters: string, offset: number): boolean {
   return characters[offset - 1] === '\n'
 }
 
-export function itemNumbers(levels: ReadonlyArray<number>): number[] {
-  const counters: number[] = []
-  return levels.map((level) => {
-    if (level <= 0) {
-      counters.length = 0
-      return 0
-    }
-    counters.length = level
-    for (let i = 0; i < level; i += 1) {
-      if (counters[i] === undefined) counters[i] = 0
-    }
-    counters[level - 1] += 1
-    return counters[level - 1]
-  })
-}
-
-export function markerText(kind: ListKind, index: number): string {
-  return kind === 'ORDERED' ? `${index}.` : BULLET
-}
-
 export function markerInkAnchor(
   kind: ListKind,
   textX: number,
@@ -91,7 +71,11 @@ export function hasRtlListParagraph(
 
 export type MarkerPlan = {
   runIndex: number
-  text: string
+  /** Null for a numbered item: its number is read from Figma's outlines */
+  text: string | null
+  level: number
+  /** The item right above is numbered on the same level, so this one must be the next number */
+  continues: boolean
   edge: 'center' | 'right'
   x: number
   fontSize: number
@@ -128,27 +112,24 @@ export function planMarkers(
   const segmentAt = (at: number): { listType: string; indentation: number } | undefined =>
     segments.find((segment) => at >= segment.start && at < segment.end)
 
-  const levels = heads.map((head) => {
-    const segment = segmentAt(head.at)
-    if (segment === undefined || segment.listType === 'NONE') return 0
-    return Math.max(1, segment.indentation)
-  })
-  const numbers = itemNumbers(levels)
-
   const plans: MarkerPlan[] = []
+  let above: { index: number; level: number } | null = null
   heads.forEach((head, index) => {
-    if (levels[index] === 0) return
     const segment = segmentAt(head.at)
-    if (segment === undefined) return
+    if (segment === undefined || segment.listType === 'NONE') return
     const kind: ListKind = segment.listType === 'ORDERED' ? 'ORDERED' : 'UNORDERED'
+    const level = Math.max(1, segment.indentation)
     const anchor = markerInkAnchor(kind, head.run.x, head.run.fontSize)
     plans.push({
       runIndex: head.runIndex,
-      text: markerText(kind, numbers[index]),
+      text: kind === 'ORDERED' ? null : BULLET,
+      level,
+      continues: above !== null && above.index === index - 1 && above.level === level,
       edge: anchor.edge,
       x: anchor.x,
       fontSize: head.run.fontSize
     })
+    above = kind === 'ORDERED' ? { index, level } : null
   })
   return plans
 }

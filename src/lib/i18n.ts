@@ -376,6 +376,7 @@ const MESSAGES = {
   'reject.clipped': 'Text extends beyond the clipping frame',
   'reject.superscript': 'Superscript or subscript is not supported',
   'reject.list': 'Lists in right-to-left scripts keep their outlines',
+  'reject.listNumber': 'List numbers that could not be read from Figma',
   'reject.paragraphType': 'List or paragraph type that Figma does not report to plugins',
   'reject.noBounds': 'Text bounds could not be determined',
   'reject.missingFont': 'Font file required: {family} {style}',

@@ -30,9 +30,9 @@ import { fallbackFontsFor, splitByCoverage } from '../lib/glyphFallback'
 import { isIgnorable } from '../lib/ignorable'
 import { kernAdjustments } from '../lib/kerning'
 import { needsShaping } from '../lib/shaping'
-import { hasRtlListParagraph, MarkerPlan, planMarkers } from '../lib/listMarker'
+import { hasRtlListParagraph } from '../lib/listMarker'
 import { inReadingOrder } from '../lib/readingOrder'
-import { LinkSpan, linkSpansForRun, locateRun } from '../lib/textLinks'
+import { LinkSpan, linkSpansForRun } from '../lib/textLinks'
 import { inkOffsets } from '../lib/textMetrics'
 import {
   cutGaps,
@@ -45,6 +45,7 @@ import {
 } from '../lib/underline'
 import { FontRef, Reason, StoredFont, TextRunSource } from '../lib/types'
 import { createProbe, factsOf, FontProbe, pdfLibFontkit } from './fontkitAdapter'
+import { Marker, markersOf } from './listMarkers'
 
 export type FontBytesLookup = (ref: FontRef) => Promise<Uint8Array | undefined>
 
@@ -151,7 +152,7 @@ export async function drawTextLayer(
 
   for (const source of sources) {
     const parsed = parseSvgText(source.svg, parse)
-    const marked = withMarkers(parsed, source)
+    const marked = await withMarkers(parsed, source, cache)
     if (marked.blocked !== null) {
       result.fallbacks.push({ nodeId: source.nodeId, reason: marked.blocked })
       continue
@@ -583,19 +584,25 @@ function markerAnchorOf(run: SvgRun): MarkerAnchor | undefined {
   return (run as SvgRun & { markerAnchor?: MarkerAnchor }).markerAnchor
 }
 
-function withMarkers(
+async function withMarkers(
   runs: readonly SvgRun[],
-  source: TextRunSource
-): { runs: SvgRun[]; blocked: Reason | null } {
+  source: TextRunSource,
+  cache: FontProvider
+): Promise<{ runs: SvgRun[]; blocked: Reason | null }> {
   if (hasRtlListParagraph(source.characters, source.segments)) {
     return { runs: [...runs], blocked: { code: 'reject.list' } }
   }
 
-  const plans: MarkerPlan[] = planMarkers(source.characters, source.segments, runs, locateRun)
+  const plans = await markersOf(source, runs, async (run) => {
+    const style = styleForRun(source, run.fontWeight, run.italic, run.fontFamily)
+    const font = await cache.get(style.family, style.style, style.features)
+    return font.ok ? font.probe : undefined
+  })
+  if (plans === null) return { runs: [...runs], blocked: { code: 'reject.listNumber' } }
   if (plans.length === 0) return { runs: [...runs], blocked: null }
 
   const out: SvgRun[] = []
-  const byRun = new Map<number, MarkerPlan>()
+  const byRun = new Map<number, Marker>()
   for (const plan of plans) byRun.set(plan.runIndex, plan)
 
   runs.forEach((run, index) => {

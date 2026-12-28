@@ -99,6 +99,8 @@ export type TextRunSource = {
   nodeId: string
   characters: string
   svg: string
+  /** The same layer with its text as shapes, only for numbered lists */
+  outline?: string
   offset: { x: number; y: number }
   inkWidth?: number
   segments: TextSegment[]

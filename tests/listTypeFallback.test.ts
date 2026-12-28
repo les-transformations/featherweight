@@ -45,7 +45,8 @@ function fakeNode(paragraphs: Paragraph[], bold: [number, number]): TextNode {
     ],
     absoluteBoundingBox: { x: 0, y: 0, width: 100, height: 100 },
     absoluteRenderBounds: null,
-    exportAsync: async () => '<svg/>',
+    exportAsync: async ({ svgOutlineText }: { svgOutlineText: boolean }) =>
+      svgOutlineText ? '<svg>shapes</svg>' : '<svg>text</svg>',
     getStyledTextSegments: (fields: string[]) => {
       if (fields.includes('listOptions') && paragraphs.some(({ type }) => type === null)) {
         throw new Error('in getStyledTextSegments: Unknown list option')
@@ -98,5 +99,31 @@ describe('extractText — a paragraph type the plugin API has no name for', () =
   it('leaves the layer outlined when the unnamed paragraph is indented and may have a marker', async () => {
     const result = await extract(fakeNode([{ text: 'item', type: null, indentation: 1 }], [0, 0]))
     expect(result).toEqual({ failed: { code: 'reject.paragraphType' } })
+  })
+})
+
+describe('extractText: numbered lists', () => {
+  const layer = (type: 'ORDERED' | 'UNORDERED') =>
+    extract(
+      fakeNode(
+        [
+          { text: 'one', type, indentation: 1 },
+          { text: 'odd', type: null, indentation: 0 }
+        ],
+        [0, 0]
+      )
+    )
+
+  it('takes the shapes along, because only those show the number', async () => {
+    const result = await layer('ORDERED')
+    if ('failed' in result) throw new Error('should have been extracted')
+    expect(result.source.svg).toBe('<svg>text</svg>')
+    expect(result.source.outline).toBe('<svg>shapes</svg>')
+  })
+
+  it('leaves them out for bullets', async () => {
+    const result = await layer('UNORDERED')
+    if ('failed' in result) throw new Error('should have been extracted')
+    expect(result.source.outline).toBeUndefined()
   })
 })

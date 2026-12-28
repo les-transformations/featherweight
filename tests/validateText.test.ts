@@ -11,6 +11,7 @@ vi.mock('../src/ui/fontSource', () => ({
 
 import { TextRunSource, TextSegment } from '../src/lib/types'
 import { validateSources } from '../src/ui/validateText'
+import { probeOf, sourceOf } from './fixtures/listNumbers'
 
 const parseXml = (svg: string): Document =>
   new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document
@@ -111,5 +112,16 @@ describe('validateSources — underlines', () => {
 
     probes.set('Lined Regular', fakeProbe(600)) // no post table
     expect((await validate('ABCDE')).rejected).toHaveLength(1)
+  })
+})
+
+describe('validateSources: list numbers', () => {
+  it('passes only when every number can be read, before the text is taken out of the page', async () => {
+    probes.set('Inter Bold', probeOf('Inter Bold'))
+    const list = sourceOf('inter-bold-long')
+    const unread = { ...list, nodeId: 'unread', outline: undefined }
+    const outcome = await validateSources([list, unread], [], undefined, parseXml)
+    expect(outcome.eligible).toEqual(['inter-bold-long'])
+    expect(outcome.rejected).toEqual([{ nodeId: 'unread', reason: { code: 'reject.listNumber' } }])
   })
 })
