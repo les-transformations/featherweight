@@ -62,5 +62,19 @@
       ],
       "reasoning": "Downloads the open-licensed fonts your document uses (Inter, Roboto, Pretendard, Noto Sans KR and 56 more — all SIL OFL) so text can be embedded as real fonts instead of vector outlines. Fonts are served from the jsDelivr CDN at pinned versions. Nothing is uploaded; your document content never leaves the machine."
     }
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    },
+    "css-select": {
+      "css-what": "^8.1.0",
+      "domutils": "^4.1.2"
+    },
+    "glob": {
+      ".": "^14.0.6",
+      "minimatch": "^11.0.8"
+    }
   }
 }
