@@ -39,12 +39,13 @@ if (!(await exists(manifestPath)) || !(await exists(join(ROOT, 'build')))) {
 }
 
 const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
-const stem = `featherweight-${pkg.version}`
+const stem = 'featherweight-suraasa'
 const stage = join(DIST, stem)
 
 await rm(stage, { recursive: true, force: true })
 await mkdir(stage, { recursive: true })
 await cp(manifestPath, join(stage, 'manifest.json'))
+await cp(join(ROOT, 'LICENSE'), join(stage, 'LICENSE'))
 // build/에는 독립 실험 플러그인이 남을 수 있다. 저장소에는 보존하되 배포물에는 런타임만 담는다.
 await mkdir(join(stage, 'build'), { recursive: true })
 await Promise.all(
@@ -53,60 +54,38 @@ await Promise.all(
 
 await writeFile(
   join(stage, 'INSTALL.md'),
-  `# Featherweight ${pkg.version}
+  `# Featherweight (Suraasa)
 
-Export Figma frames as light PDFs with real embedded fonts — text stays
-selectable, searchable and ATS-readable, and the file gets much smaller.
+Exports Figma frames and slides as small PDFs with real fonts.
+Suraasa's version of Featherweight ${pkg.version}.
 
-Most people should install from the Figma Community instead:
-https://www.figma.com/community/plugin/1672509720278498323
+## Add it to Figma
 
-This zip is a development build, for trying an unreleased version.
+You need the Figma desktop app.
 
-## Install (once)
+1. Move this folder somewhere permanent, such as Documents. Figma remembers where it is, so the plugin
+   stops working if the folder moves.
+2. Open any design file in the Figma desktop app.
+3. In the menu, choose Plugins > Development > Import plugin from manifest…
+4. Pick \`manifest.json\` in this folder.
 
-1. Put this folder somewhere permanent, e.g. \`~/figma-plugins/featherweight\`
-   (Figma remembers the path you import from — moving the folder breaks it.)
-2. Figma desktop app → menu → Plugins → Development → **Import plugin from manifest…**
-3. Pick \`manifest.json\` in this folder
+The plugin is now under Plugins > Development > Featherweight (Suraasa).
 
-Run it from Plugins → Development → Featherweight, or hit \`Cmd + /\` and search
-for "Featherweight".
+## Update it
 
-## Using it
+Replace this folder with the new one, in the same place. You don't need to import it again.
 
-1. Select frames on the canvas
-2. Run the plugin → drag rows to reorder, ✕ to exclude
-3. **Export PDF**
+## Before you share a PDF
 
-## Fonts
+Look through every page and click every link. Text is redrawn with real fonts and can differ slightly
+from Figma.
 
-The Fonts tab shows every font your document uses.
+Guide and latest download: https://github.com/les-transformations/featherweight
 
-- **Open-license fonts** are downloaded automatically at export time — nothing
-  to do. (Pretendard, Nanum Gothic/Myeongjo, Gothic A1, Gowun, IBM Plex Sans KR,
-  Spoqa Han Sans Neo, Do Hyeon, Jua and more — all SIL OFL.)
-- **Anything else**: add a TTF/OTF once and it is stored for next time.
-- Text whose font can't be obtained **stays as outlines** — identical to the
-  original, never substituted with a different font. You just don't get the size
-  and search benefits for those parts.
+## Credits
 
-## Images
-
-Images larger than the frame's budget are downscaled to their displayed size.
-Smaller images — logos, icons — pass through untouched, with no re-encoding.
-
-## Good to know
-
-- **Always proofread the exported PDF before submitting it anywhere.** Text is
-  redrawn with real fonts and may differ subtly from Figma's rendering. You are
-  responsible for the files you produce with this plugin.
-- **Fonts you add yourself are embedded as-is.** Confirming that your font's
-  license permits document embedding is your responsibility.
-- Network access is used only to download open-license fonts
-  (cdn.jsdelivr.net). Your document's content never leaves your machine.
-
-MIT licensed · github.com/coffeequickly/featherweight
+Featherweight was created by Wonseok Jang (coffeequickly) and is MIT licensed. See LICENSE.
+Original project: https://github.com/coffeequickly/featherweight
 `,
   'utf8'
 )
@@ -115,6 +94,10 @@ await mkdir(DIST, { recursive: true })
 const zipPath = join(DIST, `${stem}.zip`)
 await rm(zipPath, { force: true })
 await zipDirectory(stage, zipPath, stem)
+
+// The README links to this copy, so the download works without a GitHub release
+await mkdir(join(ROOT, 'download'), { recursive: true })
+await cp(zipPath, join(ROOT, 'download', `${stem}.zip`))
 
 const size = (await stat(zipPath)).size
 console.log(`${zipPath}  ${size.toLocaleString()} bytes`)
