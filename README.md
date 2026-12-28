@@ -121,15 +121,6 @@ npm run package   # after a build: refresh the zip in download/
 
 To try a local build, import the `manifest.json` that `npm run build` creates in this folder.
 
-| Branch               | What it holds                               |
-| -------------------- | ------------------------------------------- |
-| `main`               | The version Suraasa uses                    |
-| `mixed-colours`      | Several colours in one text box, on its own |
-| `underlines`         | Underlines, built on `mixed-colours`        |
-| `list-type-fallback` | Unusual paragraph types, on its own         |
-
-The last three start from the original 3.3.0, so each fix can be offered back to the original project.
-
 `package.json` still has the original plugin's Figma ID. Replace it with your own before publishing
 this version anywhere on Figma.
 
