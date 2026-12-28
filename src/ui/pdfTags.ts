@@ -64,16 +64,13 @@ export class PageTags {
     this.blocks.push({ order: order ?? AFTER_ALL, pieces: [] })
   }
 
-  /** Text without a known original, such as after a change of case, has no `text`: its letters are read */
+  /**
+   * One label per drawn piece, as Figma does. Some readers repeat the text of a label for every piece it
+   * covers. Text without a known original, such as after a change of case, has none: its letters are read.
+   */
   add(role: 'Span' | 'Link', mark: number | null, text: string | undefined, link?: PDFRef): void {
     if (this.blocks.length === 0) this.startBlock(undefined)
     const { pieces } = this.blocks[this.blocks.length - 1]
-    const last = pieces[pieces.length - 1]
-    if (role === 'Span' && last?.role === 'Span') {
-      if (mark !== null) last.marks.push(mark)
-      last.text = last.text === undefined || text === undefined ? undefined : last.text + text
-      return
-    }
     pieces.push({
       role,
       marks: mark === null ? [] : [mark],

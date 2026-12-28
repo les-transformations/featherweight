@@ -228,14 +228,14 @@ describe('all or nothing', () => {
     expect(read(await merge([figmaPart()]))).toHaveLength(1)
   })
 
-  it('reads the letters themselves when the original text is not known', () => {
+  it('gives every drawn piece its own label, because some readers repeat a shared one', () => {
     const tags = new PageTags()
     tags.startBlock(0)
     tags.add('Span', tags.mark(), 'one ')
-    tags.add('Span', tags.mark(), undefined)
-    tags.add('Span', tags.mark(), 'three')
+    tags.add('Span', tags.mark(), undefined) // letters that differ from the original, such as capitals
     expect(tags.blocks[0].pieces).toEqual([
-      { role: 'Span', marks: [0, 1, 2], links: [], text: undefined }
+      { role: 'Span', marks: [0], links: [], text: 'one ' },
+      { role: 'Span', marks: [1], links: [] }
     ])
   })
 })
