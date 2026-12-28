@@ -966,6 +966,10 @@ const MESSAGES = {
     en: 'Lists in right-to-left scripts keep their outlines',
     ko: '오른쪽에서 왼쪽으로 쓰는 목록은 아웃라인으로 내보냅니다'
   },
+  'reject.paragraphType': {
+    en: 'List or paragraph type that Figma does not report to plugins',
+    ko: 'Figma가 플러그인에 알려 주지 않는 목록 또는 문단 유형'
+  },
   'reject.noBounds': {
     en: 'Text bounds could not be determined',
     ko: '텍스트 영역 확인 불가'

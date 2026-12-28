@@ -166,51 +166,40 @@ export async function extractText(
     const frameBox = frame.absoluteBoundingBox
     if (box === null || frameBox === null) return { failed: { code: 'reject.noBounds' } }
 
-    const segments = node
-      .getStyledTextSegments([
-        'fontName',
-        'fontSize',
-        'fills',
-        'letterSpacing',
-        'textDecoration',
-        'textCase',
-        'hyperlink',
-        'openTypeFeatures',
-        'listOptions',
-        'indentation'
-      ])
-      .map((segment): TextSegment => ({
-        start: segment.start,
-        end: segment.end,
-        fontName: { family: segment.fontName.family, style: segment.fontName.style },
-        fontSize: segment.fontSize,
-        fills: segment.fills.map((paint) => ({
-          r: paint.type === 'SOLID' ? paint.color.r : 0,
-          g: paint.type === 'SOLID' ? paint.color.g : 0,
-          b: paint.type === 'SOLID' ? paint.color.b : 0,
-          a: paint.opacity ?? 1
-        })),
-        letterSpacing: {
-          unit: segment.letterSpacing.unit,
-          value: segment.letterSpacing.value
-        },
-        textDecoration: String(segment.textDecoration),
-        listType: segment.listOptions?.type ?? 'NONE',
-        indentation: segment.indentation ?? 0,
-        textCase: String(segment.textCase),
-        hyperlink:
-          segment.hyperlink !== null && segment.hyperlink.type === 'URL'
-            ? { type: 'URL', value: segment.hyperlink.value ?? '' }
-            : null,
-        // Figma 는 'SS18' 처럼 대문자 — OpenType 태그는 소문자다. 실측: SUIT 의 "→" 는 ss18 을
-        // 켜야 막대 있는 화살표고, 기본은 꺾쇠(〉)다. 기능을 잃으면 다른 글자가 나간다
-        features: Object.fromEntries(
-          Object.entries(segment.openTypeFeatures ?? {}).map(([tag, enabled]) => [
-            tag.toLowerCase(),
-            enabled === true
-          ])
-        )
-      }))
+    const styled = styledSegments(node)
+    if (styled === null) return { failed: { code: 'reject.paragraphType' } }
+    const segments = styled.map((segment): TextSegment => ({
+      start: segment.start,
+      end: segment.end,
+      fontName: { family: segment.fontName.family, style: segment.fontName.style },
+      fontSize: segment.fontSize,
+      fills: segment.fills.map((paint) => ({
+        r: paint.type === 'SOLID' ? paint.color.r : 0,
+        g: paint.type === 'SOLID' ? paint.color.g : 0,
+        b: paint.type === 'SOLID' ? paint.color.b : 0,
+        a: paint.opacity ?? 1
+      })),
+      letterSpacing: {
+        unit: segment.letterSpacing.unit,
+        value: segment.letterSpacing.value
+      },
+      textDecoration: String(segment.textDecoration),
+      listType: segment.listOptions?.type ?? 'NONE',
+      indentation: segment.indentation ?? 0,
+      textCase: String(segment.textCase),
+      hyperlink:
+        segment.hyperlink !== null && segment.hyperlink.type === 'URL'
+          ? { type: 'URL', value: segment.hyperlink.value ?? '' }
+          : null,
+      // Figma 는 'SS18' 처럼 대문자 — OpenType 태그는 소문자다. 실측: SUIT 의 "→" 는 ss18 을
+      // 켜야 막대 있는 화살표고, 기본은 꺾쇠(〉)다. 기능을 잃으면 다른 글자가 나간다
+      features: Object.fromEntries(
+        Object.entries(segment.openTypeFeatures ?? {}).map(([tag, enabled]) => [
+          tag.toLowerCase(),
+          enabled === true
+        ])
+      )
+    }))
 
     const fontRefs = segments.map((segment) => segment.fontName)
 
@@ -240,6 +229,68 @@ export async function extractText(
       }
     }
   }
+}
+
+const SEGMENT_FIELDS = [
+  'fontName',
+  'fontSize',
+  'fills',
+  'letterSpacing',
+  'textDecoration',
+  'textCase',
+  'hyperlink',
+  'openTypeFeatures',
+  'indentation'
+] as const satisfies ReadonlyArray<keyof Omit<StyledTextSegment, 'characters' | 'start' | 'end'>>
+
+type Styled = Pick<
+  StyledTextSegment,
+  (typeof SEGMENT_FIELDS)[number] | 'listOptions' | 'characters' | 'start' | 'end'
+>
+
+/**
+ * getStyledTextSegments throws "Unknown list option" for the whole layer as soon as one paragraph has a
+ * type the plugin API has no name for (seen in a real document, 2026-12-28). Ask again without the list
+ * type then, and look it up paragraph by paragraph.
+ *
+ * A list item is always indented by at least one level, so an unnamed paragraph without indentation has
+ * no marker to lose and counts as plain text. An indented one might have a marker we know nothing
+ * about: null, and the layer stays outlined.
+ */
+function styledSegments(node: TextNode): Styled[] | null {
+  try {
+    return node.getStyledTextSegments([...SEGMENT_FIELDS, 'listOptions'])
+  } catch {
+    // Any other failure comes back from this call, without listOptions
+    const segments = node.getStyledTextSegments([...SEGMENT_FIELDS])
+    const out: Styled[] = []
+    let start = 0
+    for (const line of node.characters.split('\n')) {
+      const end = Math.min(start + line.length + 1, node.characters.length)
+      if (end <= start) break
+      const listOptions = listOptionsOf(node, start, end)
+      if (listOptions === null) return null
+      for (const segment of segments) {
+        const from = Math.max(segment.start, start)
+        const to = Math.min(segment.end, end)
+        if (to <= from) continue
+        const characters = node.characters.slice(from, to)
+        out.push({ ...segment, start: from, end: to, characters, listOptions })
+      }
+      start = end
+    }
+    return out
+  }
+}
+
+function listOptionsOf(node: TextNode, start: number, end: number): TextListOptions | null {
+  try {
+    const options = node.getRangeListOptions(start, end)
+    if (options !== figma.mixed) return options
+  } catch {
+    // The paragraph with the unnamed type
+  }
+  return node.getRangeIndentation(start, end) === 0 ? { type: 'NONE' } : null
 }
 
 /** 클론 안의 텍스트 노드를 모은다. */
