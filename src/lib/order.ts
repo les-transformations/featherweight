@@ -7,6 +7,8 @@ export type Positioned = {
   y: number
   height: number
   layerIndex: number
+  /** Which page of the Figma file it is on */
+  canvas?: number
 }
 
 export function sortByPosition<T extends Positioned>(items: readonly T[]): T[] {
@@ -77,7 +79,16 @@ export function sortItems<T extends Positioned>(
     mode === 'name'
       ? sortByName(items)
       : mode === 'layer'
-        ? sortByLayer(items)
-        : sortByPosition(items)
+        ? byCanvas(items, sortByLayer)
+        : byCanvas(items, sortByPosition)
   return reversed ? sorted.reverse() : sorted
+}
+
+/** Places on two pages of a Figma file have nothing to do with each other, so each page is sorted by itself */
+function byCanvas<T extends Positioned>(
+  items: readonly T[],
+  sort: (items: readonly T[]) => T[]
+): T[] {
+  const canvases = [...new Set(items.map((item) => item.canvas ?? 0))].sort((a, b) => a - b)
+  return canvases.flatMap((canvas) => sort(items.filter((item) => (item.canvas ?? 0) === canvas)))
 }

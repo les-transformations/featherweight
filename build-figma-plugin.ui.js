@@ -7,7 +7,7 @@ module.exports = function (buildOptions) {
     },
     loader: {
       ...buildOptions.loader,
-      '.ttf': 'base64'
+      '.woff2': 'base64'
     }
   }
 }

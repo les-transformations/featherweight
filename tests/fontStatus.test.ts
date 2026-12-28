@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { availabilityOf, missingFonts, storedFileProblem } from '../src/lib/fontStatus'
+import { availabilityOf, storedFileProblem } from '../src/lib/fontStatus'
 import { FontUsage, StoredFont } from '../src/lib/types'
 
 function usage(family: string, style: string, nodeCount = 1): FontUsage {
@@ -45,13 +45,6 @@ describe('availabilityOf', () => {
     const state = availabilityOf(NEXA, [stored('Nexa', 'Heavy')])
     expect(state.kind).toBe('uploaded')
     if (state.kind === 'uploaded') expect(state.font.fileName).toBe('Nexa-Heavy.ttf')
-  })
-})
-
-describe('missingFonts', () => {
-  it('leaves only what cannot be found', () => {
-    expect(missingFonts([CATALOG, NEXA], []).map((font) => font.family)).toEqual(['Nexa'])
-    expect(missingFonts([CATALOG, NEXA], [stored('Nexa', 'Heavy')])).toEqual([])
   })
 })
 

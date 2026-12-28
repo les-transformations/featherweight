@@ -31,10 +31,3 @@ export function storedFileProblem(font: StoredFont): StoredFileProblem | null {
   }
   return null
 }
-
-export function missingFonts(
-  fonts: readonly FontUsage[],
-  stored: readonly StoredFont[]
-): FontUsage[] {
-  return fonts.filter((font) => availabilityOf(font, stored).kind === 'missing')
-}

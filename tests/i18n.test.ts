@@ -4,13 +4,13 @@ import { formatNumber, MESSAGE_KEYS, t } from '../src/lib/i18n'
 
 describe('t', () => {
   it('fills in the {name} placeholders', () => {
-    expect(t('report.skipped', { name: 'Cover', reason: 'x' })).toContain('Cover')
+    expect(t('page.remove', { name: 'Cover' })).toBe('Take Cover off the list')
   })
 
   it('handles singular and plural', () => {
-    expect(t('app.pageCount', { count: 1 })).toBe('1 page')
-    expect(t('app.pageCount', { count: 4 })).toBe('4 pages')
-    expect(t('app.export', { count: 3 })).toBe('Export PDF (3 pages)')
+    expect(t('app.export', { count: 1 })).toBe('Export 1 page')
+    expect(t('app.export', { count: 3 })).toBe('Export 3 pages')
+    expect(t('app.export', { count: 0 })).toBe('Export')
   })
 
   it('keeps the placeholder of a missing value instead of leaving a blank', () => {
@@ -27,14 +27,11 @@ describe('t', () => {
   })
 })
 
-describe('progress.pageImages', () => {
-  it('shows which image it is on when there are several', () => {
-    expect(t('progress.pageImages', { page: 3, pages: 11, current: 2, total: 5 })).toContain('2/5')
-  })
-
-  it('leaves out "1/1" for a single image', () => {
-    expect(t('progress.pageImages', { page: 3, pages: 11, current: 1, total: 1 })).toBe(
-      'Page 3/11 · optimizing image'
+describe('page numbers', () => {
+  it('names a few pages and counts the rest', () => {
+    expect(t('pages.numbers', { count: 1, list: '4', rest: 0 })).toBe('Page 4')
+    expect(t('pages.numbers', { count: 6, list: '1, 2, 3, 4', rest: 2 })).toBe(
+      'Pages 1, 2, 3, 4 and 2 more'
     )
   })
 })
@@ -118,8 +115,12 @@ describe('messages', () => {
     wanted: 2880,
     effective: 1920,
     unit: 'frame',
-    units: 'frames',
-    Unit: 'Frame'
+    ticked: 2,
+    all: 3,
+    ready: 1,
+    families: 'Inter, Lato',
+    real: 121,
+    outlined: 3
   }
 
   it('every message has text, all placeholders filled, in English', () => {

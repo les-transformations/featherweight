@@ -131,9 +131,9 @@ describe('fitsWithin', () => {
 
 describe('formatBytes', () => {
   it('reads units correctly', () => {
-    expect(formatBytes(512)).toBe('512B')
-    expect(formatBytes(606_536)).toBe('592KB')
-    expect(formatBytes(2_442_696)).toBe('2.3MB')
-    expect(formatBytes(CLIENT_STORAGE_LIMIT)).toBe('5.0MB')
+    expect(formatBytes(512)).toBe('512 B')
+    expect(formatBytes(606_536)).toBe('592 KB')
+    expect(formatBytes(2_442_696)).toBe('2.3 MB')
+    expect(formatBytes(CLIENT_STORAGE_LIMIT)).toBe('5.0 MB')
   })
 })

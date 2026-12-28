@@ -131,11 +131,3 @@ export function scanIncompleteLine(result: ScanResult): string | null {
   if (result.memoryCapped) detail.push(t('fonts.scanCapMemory'))
   return t('fonts.scanIncomplete', { detail: detail.join(' ') })
 }
-
-export function scanSummary(result: ScanResult, outcome: SaveOutcome): string {
-  const parts = [t('fonts.scanResult', { found: outcome.saved })]
-  if (outcome.failed > 0) {
-    parts.push(t('fonts.scanSaveFailed', { count: outcome.failed, error: outcome.lastError }))
-  }
-  return [...parts, ...scanDetailLines(result, outcome)].join('\n')
-}

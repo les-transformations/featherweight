@@ -1,39 +1,25 @@
+/* global window, document, setTimeout, clearTimeout, OffscreenCanvas, atob */
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const PORT = Number(process.env.FEATHERWEIGHT_UI_PORT ?? process.env.SHEAF_UI_PORT ?? 9138)
+import { PDFDocument } from 'pdf-lib'
 
-const FIGMA_VARS = `
-:root {
-  color-scheme: light;
-  --figma-color-bg: #ffffff;
-  --figma-color-bg-secondary: #f5f5f5;
-  --figma-color-bg-hover: #f5f5f5;
-  --figma-color-bg-brand: #0d99ff;
-  --figma-color-bg-disabled: #f0f0f0;
-  --figma-color-border: #e6e6e6;
-  --figma-color-border-strong: #2c2c2c;
-  --figma-color-text: #000000e5;
-  --figma-color-text-secondary: #00000080;
-  --figma-color-text-disabled: #0000004d;
-  --figma-color-text-onbrand: #ffffff;
-  --figma-color-text-brand: #007be5;
-  --figma-color-text-warning: #b86200;
-  --figma-color-text-success: #009951;
-  --figma-color-icon: #000000e5;
-  --figma-color-icon-secondary: #00000080;
-  --figma-color-icon-brand: #007be5;
-  --figma-color-icon-onbrand: #ffffff;
-  --figma-color-icon-success: #14ae5c;
-  --figma-color-icon-warning: #ffcd29;
-  --figma-color-bg-warning-tertiary: #fff1c2;
-  --figma-color-bg-success-tertiary: #cff7d3;
-}
-body { margin: 0; background: var(--figma-color-bg); }
-`
+/*
+ * The plugin's window in a normal browser, with a stand-in for Figma behind it. Run `npm run build` first.
+ *
+ *   ?pages=41        how many frames the pretend Figma page has (9)
+ *   ?selected=2      how many of them are selected (0)
+ *   ?fonts=ready     nothing missing. `missing` is one paid font (default), `many` is three
+ *   ?wide=1          landscape pages
+ *   ?editor=slides   Figma Slides
+ *   ?fail=4          page 4 can't be exported
+ *   ?fit=1           Target is switched on
+ */
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
+const PORT = Number(process.env.FEATHERWEIGHT_UI_PORT ?? 9138)
 
 const FIGMA_VARS_DARK = `
 :root {
@@ -64,385 +50,357 @@ const FIGMA_VARS_DARK = `
   --figma-color-icon-warning: #ffcd29;
   --figma-color-text-success: #79d297;
 }
-body { margin: 0; background: var(--figma-color-bg); }
 `
 
-const FIXTURE = {
-  settings: {
-    version: 1,
-    quality: 0.8,
-    multiplier: 1.5,
-    maxEdge: 1920,
-    minEdge: 640,
-    reencodeOpaquePng: true,
-    embedText: true,
-    keepLinks: true,
-    glyphFallback: true,
-    fitToSize: false,
-    fitTargetMb: 5
-  },
-  selection: [
-    {
-      id: '1',
-      name: '01 Cover',
-      width: 595,
-      height: 842,
-      x: 0,
-      y: 0,
-      imageCount: 2,
-      textCount: 24
-    },
-    {
-      id: '2',
-      name: '02 About me and the very long frame name that overflows',
-      width: 595,
-      height: 842,
-      x: 700,
-      y: 0,
-      imageCount: 1,
-      textCount: 22
-    },
-    {
-      id: '3',
-      name: '03 Project',
-      width: 595,
-      height: 842,
-      x: 0,
-      y: 900,
-      imageCount: 8,
-      textCount: 86
+const NAMES = [
+  'Cover',
+  'Welcome',
+  'Your programme',
+  'Assessment',
+  'Grading',
+  'Getting support',
+  'Old timeline',
+  'Policies',
+  'Back cover'
+]
+
+/** Plays Figma's part. Runs in the browser, so it can only use what is passed to it */
+function pretendFigma(options, pdfBase64) {
+  const pdf = Uint8Array.from(atob(pdfBase64), (char) => char.charCodeAt(0))
+  const { count, selected, fonts, wide, editor, fail, fit } = options
+  const [width, height] = wide ? [1920, 1080] : [595, 842]
+
+  const font = (family, style, page) => ({
+    family,
+    style,
+    weight: /bold/i.test(style) ? 700 : 400,
+    italic: false,
+    nodeCount: 12,
+    charCount: 900,
+    nodeIds: [`${page}:${family}:${style}`]
+  })
+  const image = (hash, name, w, h) => ({
+    nodeId: `image:${hash}`,
+    imageHash: hash,
+    name,
+    width: w,
+    height: h,
+    scaleMode: 'FILL',
+    visible: 1
+  })
+  const reject = (page, index, code) => ({
+    nodeId: `${page}:text:${index}`,
+    name: 'Heading',
+    reason: { code }
+  })
+  const paid =
+    fonts === 'ready'
+      ? []
+      : fonts === 'many'
+        ? ['Gilroy', 'Nexa', 'Times New Roman']
+        : ['Times New Roman']
+
+  const all = Array.from({ length: count }, (_, index) => ({
+    id: String(index + 1),
+    name: options.names[index % options.names.length],
+    width,
+    height,
+    x: (index % 6) * (width + 100),
+    y: Math.floor(index / 6) * (height + 100),
+    layerIndex: index,
+    canvas: 0,
+    version: 1
+  }))
+  const scanOf = ({ id }) => {
+    const page = Number(id)
+    return {
+      id,
+      longEdge: Math.max(width, height),
+      images: [
+        ...(page % 3 === 1 ? [image('logo', 'Suraasa logo', 120, 40)] : []),
+        ...(page % 3 === 2
+          ? [
+              image(`photo${page}`, `Classroom photo ${page}`, 500, 330),
+              image('logo', 'Suraasa logo', 120, 40)
+            ]
+          : [])
+      ],
+      textCount: 14,
+      fonts: [
+        font('Inter', 'Regular', page),
+        font('Inter', 'Bold', page),
+        ...(page % 2 === 0 ? [font('IBM Plex Sans', 'Regular', page)] : []),
+        ...(page === 2
+          ? paid.flatMap((family) => [font(family, 'Regular', page), font(family, 'Bold', page)])
+          : [])
+      ],
+      textRejects:
+        page === 4
+          ? [
+              reject(page, 1, 'reject.nonSolidFill'),
+              reject(page, 2, 'reject.nonSolidFill'),
+              reject(page, 3, 'reject.stroked')
+            ]
+          : []
     }
-  ],
-  fonts: [
+  }
+
+  const frame = document.getElementById('ui')
+  const note = document.getElementById('note')
+  const send = (name, ...args) =>
+    frame.contentWindow.postMessage({ pluginMessage: [name, ...args] }, '*')
+  const later = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  let list = []
+  let running = 0
+  let stored = [
     {
-      family: 'Pretendard Variable',
+      family: 'Helvetica Neue',
       style: 'Regular',
       weight: 400,
       italic: false,
-      nodeCount: 128,
-      charCount: 18901,
-      nodeIds: ['1:1']
-    },
-    {
-      family: 'Pretendard Variable',
-      style: 'SemiBold',
-      weight: 600,
-      italic: false,
-      nodeCount: 21,
-      charCount: 718,
-      nodeIds: ['1:1']
-    },
-    {
-      family: 'Pretendard Variable',
-      style: 'ExtraBold',
-      weight: 800,
-      italic: false,
-      nodeCount: 30,
-      charCount: 695,
-      nodeIds: ['1:1']
-    },
-    {
-      family: 'Pretendard Variable',
-      style: 'Bold',
-      weight: 700,
-      italic: false,
-      nodeCount: 16,
-      charCount: 261,
-      nodeIds: ['1:1']
-    },
-    {
-      family: 'Nexa',
-      style: 'Heavy',
-      weight: 800,
-      italic: false,
-      nodeCount: 3,
-      charCount: 42,
-      nodeIds: ['t1', 't4', 't5']
-    }
-  ],
-  preflight: {
-    imageEdges: {
-      cover: 3000,
-      logo: 400,
-      shot0: 2400,
-      shot1: 2400,
-      shot2: 2400,
-      shot3: 2400,
-      icon0: 320,
-      icon1: 320,
-      icon2: 320,
-      icon3: 320
-    },
-    textRejects: [
-      { nodeId: 't1', name: 'Headline', reason: { code: 'reject.stroked' } },
-      { nodeId: 't2', name: 'Subtitle', reason: { code: 'reject.stroked' } },
-      { nodeId: 't3', name: 'Badge', reason: { code: 'reject.nonSolidFill' } }
-    ]
-  },
-  report: {
-    fileName: 'portfolio_20260902143012.pdf',
-    byteLength: 4404019,
-    pageCount: 3,
-    elapsedMs: 8300,
-    skipped: [],
-    imagesProcessed: 5,
-    imageHashes: [],
-    textDrawn: 127,
-    substitutions: [{ family: 'Inter', chars: ['—', '–', '\u2009'] }],
-    fallbacks: [
-      { nodeId: 't1', reason: { code: 'reject.stroked' } },
-      { nodeId: 't2', reason: { code: 'reject.stroked' } },
-      { nodeId: 't4', reason: { code: 'font.noFile', params: { family: 'Nexa', style: 'Heavy' } } },
-      { nodeId: 't5', reason: { code: 'font.noFile', params: { family: 'Nexa', style: 'Heavy' } } },
-      { nodeId: 't3', reason: { code: 'reject.nonSolidFill' } }
-    ],
-    imageWarnings: [],
-    textEmbedded: true,
-    fit: null,
-    outlines: { fonts: 2, vectorBytes: 183000 },
-    images: { count: 10, bytes: 3040000 },
-    extractable: [
-      'Learner Handbook',
-      'Professional Graduate Certificate in Teaching',
-      'Course Duration and Mode of Delivery',
-      'Look through every page before you share it.'
-    ]
-  },
-  storedFonts: [
-    {
-      family: 'Pretendard Variable',
-      style: 'Regular',
-      weight: 400,
-      italic: false,
-      byteLength: 611200,
+      byteLength: 1258000,
       numGlyphs: 3607,
       codePoints: 2966,
-      fileName: 'Pretendard-Regular.ttf'
-    },
-    {
-      family: 'Pretendard Variable',
-      style: 'Bold',
-      weight: 700,
-      italic: false,
-      byteLength: 614704,
-      numGlyphs: 3607,
-      codePoints: 2966,
-      fileName: 'Pretendard-Bold.ttf'
+      fileName: 'HelveticaNeue.ttc (Regular)'
     }
   ]
+
+  const has = ({ id }) => list.some((page) => page.id === id)
+  const sources = { all: () => all, selection: () => all.slice(0, selected) }
+  const available = () => {
+    const countOf = (pages) => ({
+      total: pages.length,
+      fresh: pages.filter((page) => !has(page)).length
+    })
+    send('pages:available', {
+      all: countOf(sources.all()),
+      selection: countOf(sources.selection())
+    })
+  }
+
+  async function thumb({ id, name }) {
+    const scale = 320 / Math.max(width, height)
+    const [w, h] = [Math.round(width * scale), Math.round(height * scale)]
+    const canvas = new OffscreenCanvas(w, h)
+    const ink = canvas.getContext('2d')
+    ink.fillStyle = '#ffffff'
+    ink.fillRect(0, 0, w, h)
+    ink.fillStyle = '#7cc4f8'
+    if (/cover/i.test(name)) ink.fillRect(0, 0, w, h * 0.6)
+    else if (Number(id) % 3 === 2) ink.fillRect(w * 0.12, h * 0.1, w * 0.76, h * 0.34)
+    ink.fillStyle = '#c9ced6'
+    ink.fillRect(w * 0.12, h * (/cover/i.test(name) ? 0.7 : 0.5), w * 0.5, h * 0.035)
+    ink.fillStyle = '#e4e8ee'
+    for (let row = 0; row < 5 && !/cover/i.test(name); row += 1) {
+      ink.fillRect(w * 0.12, h * (0.58 + row * 0.065), w * (row === 4 ? 0.4 : 0.76), h * 0.025)
+    }
+    const blob = await canvas.convertToBlob()
+    return { id, thumb: new Uint8Array(await blob.arrayBuffer()) }
+  }
+
+  const textOf = (page) =>
+    Array.from({ length: 3 }, (_, index) => ({
+      nodeId: `${page}:real:${index}`,
+      characters: `Learner handbook, page ${page}, line ${index + 1}`,
+      svg: `<svg xmlns="http://www.w3.org/2000/svg"><text font-family="Inter" font-size="12"><tspan x="40" y="${60 + index * 20}">Learner handbook, page ${page}, line ${index + 1}</tspan></text></svg>`,
+      offset: { x: 0, y: 0 },
+      segments: [
+        {
+          start: 0,
+          end: 40,
+          fontName: { family: 'Inter', style: 'Regular' },
+          fontSize: 12,
+          fills: [{ r: 0, g: 0, b: 0, a: 1 }],
+          letterSpacing: { unit: 'PIXELS', value: 0 },
+          textDecoration: 'NONE',
+          textCase: 'ORIGINAL',
+          features: {},
+          hyperlink: null,
+          listType: 'NONE',
+          indentation: 0
+        }
+      ]
+    }))
+
+  async function runExport({ order, settings, fileName }) {
+    running += 1
+    const mine = running
+    for (const [index, id] of order.entries()) {
+      for (const [part, label] of ['Reading the page', 'Making images smaller'].entries()) {
+        if (mine !== running) return
+        send('progress', {
+          label,
+          current: Math.round(((index + part / 2) / order.length) * 900),
+          total: 1000,
+          page: index + 1
+        })
+        await later(options.pace)
+      }
+      const page = list.find((item) => item.id === id)
+      if (index + 1 === fail) {
+        send('error', {
+          message: `Page ${fail}, ${page.name}, could not be exported, so no file was saved. Try again, or go back and untick that page.`,
+          detail: `${page.name} did not finish within 30 seconds.`
+        })
+        return
+      }
+      const scan = scanOf(page)
+      send('pdf:part', {
+        index,
+        name: page.name,
+        bytes: pdf,
+        text: textOf(id),
+        stats: {
+          imagesProcessed: scan.images
+            .filter((item) => item.imageHash !== 'logo')
+            .map((item) => item.imageHash),
+          imagesCropped: [],
+          imagesRecovered: [],
+          imageHashes: scan.images.map((item) => item.imageHash),
+          bytesBefore: 0,
+          bytesAfter: 0,
+          bytesUntouched: 0,
+          fallbacks: scan.textRejects.map(({ nodeId, reason }) => ({ nodeId, reason })),
+          imageWarnings: []
+        }
+      })
+    }
+    if (mine !== running) return
+    send('done', {
+      fileName: `${fileName}.pdf`,
+      cancelled: false,
+      ...(settings.fitToSize
+        ? {
+            fit: {
+              targetBytes: settings.fitTargetMb * 1024 * 1024,
+              outcome: 'fits',
+              predictedBytes: 0,
+              profile: {
+                multiplier: 2,
+                maxEdge: 3840,
+                minEdge: 640,
+                quality: 0.9,
+                reencodeOpaquePng: true
+              }
+            }
+          }
+        : {})
+    })
+  }
+
+  const answers = {
+    'ui:ready': () => {
+      send('doc:name', "Learner's Handbook")
+      send('editor', editor)
+      send('settings', { ...options.settings, fitToSize: fit })
+      send('fonts:stored', stored)
+      available()
+    },
+    'pages:add': async (source) => {
+      const fresh = sources[source]().filter((page) => !has(page))
+      list = [...list, ...fresh]
+      send('pages', list)
+      available()
+      await later(options.pace)
+      for (const page of fresh) send('pages:scan', scanOf(page))
+      const sizes = { logo: { width: 400, height: 133 } }
+      for (const { id } of all) sizes[`photo${id}`] = { width: 3000, height: 2000 }
+      send('images:sizes', sizes)
+    },
+    'pages:remove': (ids) => {
+      list = list.filter((page) => !ids.includes(page.id))
+      send('pages', list)
+      available()
+    },
+    'frames:thumbs:request': async (ids) => {
+      for (const page of all.filter(({ id }) => ids.includes(id))) {
+        send('frames:thumbs', [await thumb(page)])
+      }
+    },
+    'font:save': ({ font: saved, reqId }) => {
+      stored = [
+        ...stored.filter((one) => one.family !== saved.family || one.style !== saved.style),
+        saved
+      ]
+      send('fonts:stored', stored)
+      if (reqId) send('font:save:result', { reqId, ok: true })
+    },
+    'font:delete': (ref) => {
+      stored = stored.filter((one) => one.family !== ref.family || one.style !== ref.style)
+      send('fonts:stored', stored)
+    },
+    'fonts:clear': () => {
+      stored = []
+      send('fonts:stored', stored)
+    },
+    export: runExport,
+    cancel: () => {
+      running += 1
+    }
+  }
+
+  let wipe
+  window.addEventListener('message', (event) => {
+    const message = event.data && event.data.pluginMessage
+    if (!Array.isArray(message)) return
+    const [name, ...args] = message
+    note.textContent = `${name} ${JSON.stringify(args).slice(0, 80)}`
+    clearTimeout(wipe)
+    wipe = setTimeout(() => (note.textContent = ''), 4000)
+    if (answers[name]) void answers[name](...args)
+  })
 }
 
-function page(uiScript, query) {
-  const bare = query.get('bare') === '1'
-  const screen = query.get('screen') ?? ''
-  const family = query.get('family') ?? ''
-  const sub = query.get('sub') ?? ''
-  const lang = query.get('lang') ?? ''
-  const dark = query.get('theme') === 'dark'
-  const platform = query.get('platform') ?? ''
-  const frames = query.get('frames')
-  const allFontsReady = query.get('fonts') === 'ready'
-  const badFile = query.get('fonts') === 'badfile'
-  const fitToSize = query.get('fit') === '1'
-  const textClean = query.get('text') === 'clean'
-  const withReport = query.get('report') === '1'
-  const wide = query.get('wide') === '1'
-  const editor = query.get('editor') === 'slides' ? 'slides' : 'figma'
-  const edge = Number(query.get('edge') ?? 0) || null
-  const images = query.get('images') ?? ''
-  const measure = query.get('measure') ?? ''
-  const width = Number(query.get('w') ?? 400)
-  const height = Number(query.get('h') ?? 560)
+const SETTINGS = {
+  version: 2,
+  quality: 0.8,
+  multiplier: 1.5,
+  maxEdge: 1920,
+  minEdge: 640,
+  reencodeOpaquePng: true,
+  embedText: true,
+  keepLinks: true,
+  glyphFallback: true,
+  cropToVisible: true,
+  fitToSize: false,
+  fitTargetMb: 5
+}
+
+async function page(uiScript, query) {
+  const options = {
+    count: Number(query.get('pages') ?? 9),
+    selected: Number(query.get('selected') ?? 0),
+    fonts: query.get('fonts') ?? 'missing',
+    wide: query.get('wide') === '1' || query.get('editor') === 'slides',
+    editor: query.get('editor') === 'slides' ? 'slides' : 'figma',
+    fail: Number(query.get('fail') ?? 0),
+    fit: query.get('fit') === '1',
+    pace: Number(query.get('pace') ?? 250),
+    names: NAMES,
+    settings: SETTINGS
+  }
+  const sheet = await PDFDocument.create()
+  sheet.addPage(options.wide ? [1920, 1080] : [595, 842])
+
+  const inside = `<!doctype html><html><head><meta charset="utf-8"><style>${FIGMA_VARS_DARK}</style></head>
+<body><div id="create-figma-plugin"></div><script>const __FIGMA_COMMAND__="";const __SHOW_UI_DATA__={};${uiScript}</script></body></html>`
+  const quoted = (value) => JSON.stringify(value).replaceAll('</', '<\\/')
+
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>Featherweight UI preview</title>
 <style>
-  body { margin: 0; font: 12px -apple-system, sans-serif; background: #e5e5e5; }
-  .bar { padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; display: flex; gap: 12px; align-items: center; }
-  .frame { display: block; margin: 16px auto; border: 1px solid #bbb; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
-  ${bare ? '.bar { display: none; } .frame { margin: 0; border: none; box-shadow: none; }' : ''}
+  body { margin: 0; background: #1e1e1e; color: #aaaaaa; font: 11px system-ui, sans-serif; }
+  iframe { display: block; border: 0; }
+  p { margin: 8px; }
 </style></head>
 <body>
-  <div class="bar">
-    <strong>Featherweight UI preview</strong>
-    <label>Width <input id="w" type="number" value="400" style="width:64px"></label>
-    <label>Height <input id="h" type="number" value="560" style="width:64px"></label>
-    <button id="apply">Apply</button>
-    <span id="note"></span>
-  </div>
-  <iframe class="frame" id="ui" width="${width}" height="${height}"></iframe>
+<iframe id="ui" width="440" height="640"></iframe>
+<p id="note"></p>
 <script>
-const FIXTURE = ${JSON.stringify(FIXTURE)}
-const UI_SCRIPT = ${JSON.stringify(uiScript)}
-const VARS = ${JSON.stringify(dark ? FIGMA_VARS_DARK : FIGMA_VARS)}\nconst FRAME_COUNT = ${frames === null ? 'null' : Number(frames)}
-const LANG = ${JSON.stringify(lang)}
-const ALL_FONTS_READY = ${allFontsReady}
-const BAD_FILE = ${badFile}
-const FIT_TO_SIZE = ${fitToSize}
-const TEXT_CLEAN = ${textClean}
-const WIDE = ${wide} || ${editor === 'slides' ? 'true' : 'false'}
-const EDITOR = ${JSON.stringify(editor)}
-const EDGE = ${edge === null ? 'null' : edge}
-const IMAGES = ${JSON.stringify(images)}
-const MEASURE = ${JSON.stringify(measure)}
-
-const iframe = document.getElementById('ui')
-iframe.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>' + VARS +
-  '</style></head><body class="figma-light"><div id="create-figma-plugin"></div>' +
-  '<script>const __FIGMA_COMMAND__="";const __SHOW_UI_DATA__={};' +
-  'window.__PREVIEW_SCREEN__="${screen}";' +
-  'window.__PREVIEW_FAMILY__="${family}";' +
-  'window.__PREVIEW_SUB__="${sub}";' +
-  ('${withReport}' === 'true'
-    ? 'window.__PREVIEW_REPORT__=' + JSON.stringify(FIXTURE.report) + ';'
-    : '') +
-  ('${platform}' === 'win'
-    ? 'Object.defineProperty(navigator,"userAgent",{get:()=>"Mozilla/5.0 (Windows NT 10.0; Win64; x64)"});' +
-      'Object.defineProperty(navigator,"platform",{get:()=>"Win32"});' +
-      'Object.defineProperty(navigator,"userAgentData",{get:()=>({platform:"Windows"})});'
-    : '') +
-  ('${lang}' ? 'Object.defineProperty(navigator,"language",{get:()=>"${lang}"});' : '') +
-  UI_SCRIPT + '<\\/script></body></html>'
-
-if (MEASURE) {
-  setTimeout(() => {
-    const doc = iframe.contentDocument
-    const out = []
-    for (const raw of MEASURE.split(',')) {
-      const sel = raw.trim()
-      if (sel === '') continue
-      doc.querySelectorAll(sel).forEach((el, i) => {
-        const r = el.getBoundingClientRect()
-        const range = doc.createRange()
-        range.selectNodeContents(el)
-        const t = range.getBoundingClientRect()
-        out.push(sel + '#' + i + ' box=' + r.top.toFixed(1) + '~' + r.bottom.toFixed(1) +
-          ' text=' + t.top.toFixed(1) + '~' + t.bottom.toFixed(1))
-      })
-    }
-    document.title = 'MEASURE ' + (out.length === 0 ? '(none)' : out.join(' | '))
-  }, 800)
-}
-
-window.addEventListener('message', (event) => {
-  const message = event.data && event.data.pluginMessage
-  if (!Array.isArray(message)) return
-  const [name] = message
-  document.getElementById('note').textContent = 'UI → main: ' + name
-
-  if (name === 'ui:ready') {
-    send('settings', { ...FIXTURE.settings, fitToSize: FIT_TO_SIZE, ...(EDGE ? { maxEdge: EDGE } : {}) })
-    const baseSelection = FRAME_COUNT === null
-      ? FIXTURE.selection
-      : Array.from({ length: FRAME_COUNT }, (_, i) => ({
-          ...FIXTURE.selection[i % FIXTURE.selection.length],
-          id: String(i + 1),
-          name: (i + 1).toString().padStart(2, '0') + ' ' + FIXTURE.selection[i % FIXTURE.selection.length].name.slice(3)
-        }))
-    const selection = WIDE
-      ? baseSelection.map((frame) => ({ ...frame, width: 1920, height: 1080 }))
-      : baseSelection
-    send('editor', EDITOR)
-    send('selection', selection)
-    void Promise.all(selection.map((frame, i) => fakeThumb(frame, i))).then((thumbs) => {
-      send('frames:thumbs', thumbs.filter((row) => row !== null))
-    })
-    send(
-      'frames:meta',
-      selection.map((f) => ({ id: f.id, imageCount: f.imageCount, textCount: f.textCount }))
-    )
-    send('fonts', ALL_FONTS_READY ? FIXTURE.fonts.filter((f) => f.family !== 'Nexa') : FIXTURE.fonts)
-    send(
-      'fonts:stored',
-      BAD_FILE
-        ? [
-            ...FIXTURE.storedFonts,
-            {
-              family: 'Nexa',
-              style: 'Heavy',
-              weight: 900,
-              italic: false,
-              byteLength: 1548000,
-              numGlyphs: 3000,
-              codePoints: 2000,
-              fileName: 'Nexa-Variable.ttf',
-              facts: {
-                tables: ['glyf', 'fvar'],
-                axes: ['wght'],
-                weightClass: 100,
-                italic: false,
-                defaultWeight: 100
-              }
-            }
-          ]
-        : FIXTURE.storedFonts
-    )
-    send('preflight', {
-      frames: selection.map((frame, i) => ({
-        id: frame.id,
-        longEdge: Math.max(frame.width, frame.height),
-        images: IMAGES === 'none' ? [] : imagesFor(i)
-      })),
-      imageEdges: IMAGES === 'unsized' ? {} : FIXTURE.preflight.imageEdges,
-      textRejects: TEXT_CLEAN ? [] : FIXTURE.preflight.textRejects
-    })
-  }
-
-  if (name === 'toast') {
-    document.getElementById('note').textContent = 'TOAST: ' + message[1]
-  }
-})
-
-async function fakeThumb(frame, index) {
-  const long = 160
-  const ratio = frame.width / frame.height
-  const w = ratio >= 1 ? long : Math.round(long * ratio)
-  const h = ratio >= 1 ? Math.round(long / ratio) : long
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = '#dfe3ea'
-  ctx.fillRect(w * 0.1, h * 0.1, w * 0.55, h * 0.05)
-  ctx.fillRect(w * 0.1, h * 0.2, w * 0.8, h * 0.28)
-  ctx.fillStyle = '#eceff3'
-  for (let row = 0; row < 5; row += 1) {
-    ctx.fillRect(w * 0.1, h * (0.56 + row * 0.07), w * (row === 4 ? 0.45 : 0.8), h * 0.035)
-  }
-  ctx.fillStyle = '#c8ced8'
-  ctx.font = String(Math.round(h * 0.12)) + 'px sans-serif'
-  ctx.fillText(String(index + 1), w * 0.1, h * 0.95)
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (blob === null) return null
-  return { id: frame.id, thumb: new Uint8Array(await blob.arrayBuffer()) }
-}
-
-function send(name, ...args) {
-  iframe.contentWindow.postMessage({ pluginMessage: [name, ...args] }, '*')
-}
-
-function imagesFor(i) {
-  const use = (hash, name, width, height, visible = 1) => ({ nodeId: 'n-' + hash, imageHash: hash, name, width, height, scaleMode: 'FILL', visible })
-  const cover = 'Cover photo'
-  const logo = 'Logo'
-  const shot = 'Screenshot 0'
-  const icon = 'Icon 0'
-  switch (i % 3) {
-    case 0: return [use('cover', cover, 1280, 853, 0.47), use('logo', logo, 120, 40)]
-    case 1: return [use('logo', logo, 120, 40)]
-    default: return [0, 1, 2, 3].flatMap((k) => [
-      use('shot' + k, shot + (k + 1), 260, 170),
-      use('icon' + k, icon + (k + 1), 48, 48)
-    ])
-  }
-}
-
-document.getElementById('apply').onclick = () => {
-  iframe.width = document.getElementById('w').value
-  iframe.height = document.getElementById('h').value
-}
-<\/script>
+(${pretendFigma.toString()})(${quoted(options)}, '${await sheet.saveAsBase64()}')
+document.getElementById('ui').srcdoc = ${quoted(inside)}
+</script>
 </body></html>`
 }
 
@@ -451,10 +409,10 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', `http://localhost:${PORT}`)
     const uiScript = await readFile(join(ROOT, 'build/ui.js'), 'utf8')
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-    response.end(page(uiScript, url.searchParams))
-  } catch {
+    response.end(await page(uiScript, url.searchParams))
+  } catch (error) {
     response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end('build/ui.js is missing. Run `npm run build` first.')
+    response.end(`${error}\nRun \`npm run build\` first.`)
   }
 })
 

@@ -8,160 +8,60 @@ fonts).
 
 Work through this before publishing a new version to the Community.
 Run `npm run install:local` first (or point Figma at the repo's `manifest.json`
-directly), then reopen the plugin and confirm the version at the bottom of the
-Options tab is the build you mean to ship.
+directly), then reopen the plugin and confirm the version under Settings, Advanced
+is the build you mean to ship.
 
-## Tabs & states
+## Pages (step 1)
 
-- [ ] Six tabs across the top — Start · Order · Fonts · Images · Options ·
-      Result — equal width, label only, the current one underlined. A tab with
-      something to fix is amber with a dot; the dot takes no width, so labels
-      never shift. No header of its own (Figma's title bar already says
-      Featherweight). The export button and progress stay visible from every tab
-      and subpage
-- [ ] Window opens at 440×560 and is resizable; the interface is dark whatever
-      Figma's own theme is set to
-- [ ] Order is disabled with fewer than two pages, and switching to it from a
-      disabled state does not bounce you back to Start mid-scan
-- [ ] Subpages (outlined text, embedded text, a font family, font storage) open
-      under the tab bar with a "‹ title" header that returns to the tab
-- [ ] Start: four preset tiles (icon · name · one-line tag), the chosen one with
-      a blue border and tint; below them one row of values — Scale, Quality, and
-      a link to Images. Picking Target swaps that row for the MB field without
-      changing its height
-- [ ] Start lists **only** what needs attention, under "Needs attention". A
-      document with nothing wrong shows no heading and no cards — just the grey
-      fact line. Each card is a real button: the whole card highlights on hover,
-      shows a pointer, and Tab reaches it
-- [ ] The grey fact line reads as short noun phrases joined by "·" — frames,
-      size, "5 of 10 images downscaled", "4 fonts embedded" — and never claims
-      readiness
-- [ ] Pages to export: up to four square thumbnails, each fitted inside its box
-      (a portrait page leaves side margins). Every box fills — none stays empty
-- [ ] Target on an image-heavy deck (the 31-slide Playground, 9.5 MB) lands
-      within about 1.5 MB under the target, never over it, and Result says
-      "Fits 9.5MB. This is the best quality that stays under it"; a text-only
-      document with a generous target keeps Balanced ("Already under…")
-- [ ] Target: typing "0.8" works, an emptied field falls back to the previous
-      value (never silently 0.5), and −/+ step by 1 MB (0.5 ↔ 1 at the bottom).
-      Image size and quality are locked in the Images tab with a line saying why
-- [ ] Target with a large transparent PNG and an intentionally unreachable limit
-      keeps every image visible, reports that the target was missed, and never
-      downloads a suspiciously tiny blank PDF. `pdfimages -list` shows the image
-      objects and alpha masks
-- [ ] If Figma omits all processed images from a measured PDF, the plugin retries
-      once after a short renderer delay. A second omission shows an error and does
-      not open a save dialog
-- [ ] Selecting 30 frames shows the list at once and the canvas keeps
-      responding while the counts fill in; thumbnails arrive in batches rather
-      than all at the end; clicking around inside the same frames (or inside a
-      slide in Slides) does not re-run the scan or reset a custom order
-- [ ] Selecting a section lists the frames inside it, not the section itself
-- [ ] Figma Slides: with nothing selected the whole deck is listed in grid
-      order and the rows say "slides"; selecting a slide row lists its slides;
-      the exported PDF embeds real fonts (`pdffonts` shows CIDFontType2, no
-      Type 3) and no temporary slide flashes or is left behind
-- [ ] Order: sort by Canvas position / Name / Layer order, with a separate
-      button to reverse. **Layer order matches Figma's layers panel top to
-      bottom** — the list is not upside down. Reordering by hand shows a
-      "Custom" chip with an undo
-- [ ] Order rows: each row is a box — grip, number, thumbnail, name, meta, ✕.
-      The grip shows a grab cursor and moves the row with ↑↓ from the keyboard;
-      a long frame name ends in "…" and never overflows or clips its descenders;
-      clicking a row reveals that frame on the canvas (selection unchanged);
-      ✕ excludes and the excluded list restores individually
-- [ ] Images opens on the same four presets as Start, as one row of chips. When
-      the values match no preset a fifth **Custom** chip lights up instead of
-      leaving every chip dark; the row keeps its height either way
-- [ ] Under **Advanced** sit three bars — Largest (px) · Smallest (px) · Scale
-      (×) — each showing its own value and the ends of its own ladder. Folded,
-      the header still reads all three. A line says what the scale means
-      ("Stays sharp zoomed to 150%, or 108 DPI in print.")
-- [ ] Every bar responds across its whole range. Dragging Largest below Smallest
-      is impossible — the ladder itself is trimmed, and the other bar never
-      moves on its own. A stored pair that crosses (an old install with 1600
-      min and 1280 max) is unfolded on load, not carried in
-- [ ] Above the bars, four of this document's images are drawn to their real
-      aspect: dashed = the size now, filled = the size exported, hatched = left
-      alone. The line-up does **not** change when the bars move or while sizes
-      are still loading — only the boxes do
-- [ ] A selection with no images shows no diagram box at all; one whose sizes
-      are still being read keeps the box at its full height and says so
-- [ ] Images lists this document's images — name, the size it starts at, the
-      size it ends up — and moving a bar moves the whole column. Clicking a row
-      reveals those layers on the canvas. An image the Largest cap decides (not
-      the scale) is called out, and the warning names the bar to raise
-- [ ] Picking Target size here shows the MB field right below the chips — no
-      trip back to Start to set the number
-- [ ] Options: hyperlinks and fallback characters as plain toggles; "Export all
-      text as outlines" sits apart under "Use with care", is **off** by default,
-      and turning it on says the Fonts tab no longer applies — Start then shows
-      that as its only card, pointing at Options
-- [ ] Result before an export says nothing has been exported yet and what will
-      appear; after one it opens automatically
-- [ ] Result: a file card with the finished PDF's first page as a 1:1
-      thumbnail, its name, size, pages and seconds. Text and Images are
-      accordions — the head carries the summary, right-aligned in both — and
-      open by default only when something in them needs attention
-- [ ] Result reasons are noun phrases, not sentences ("Font file required: Nexa
-      Heavy", not "A font file is required for…"), each a row with a count and a
-      chevron; clicking one selects those layers on canvas.
-      Image warnings live under Images, not under Text
-- [ ] A document with no text shows no Text section at all, and one with no
-      images shows no Images section
-- [ ] Result shows the first lines of the embedded text with "See all" — and
-      **See all actually opens the subpage**, where the text can be selected and
-      copied
-- [ ] Fonts: families are boxed rows — name, then the state right next to it,
-      styles as badges below, a chevron on the right. The whole box is the hit
-      area; a family with a problem has an amber border. Opening one shows a
-      card per style with how much it is used, what is wrong and what happens if
-      it is left
-- [ ] Fonts: "Choose font folder…" reads .ttf/.otf/.ttc and adds the matching
-      ones; the scan result box stays until closed or the next scan and says per
-      font what was found and why it was not added. Expanding "Why is a font
-      file required?" pushes the explanation **below** the row — it must not
-      squeeze the folder button
-- [ ] Font storage: reachable any time from the Fonts tab. Lists every stored
-      font (including ones added in another file) with file name, size and
-      whether this document uses it, right-aligned next to the trash button.
-      "Delete all" asks once before emptying, and the meter frees at once
-- [ ] A font file added by an old version that today's screen would refuse (a
-      variable .ttf, or a file whose weight differs from its slot) is flagged on
-      open: Start shows a card, and the style's card on the Fonts detail page
-      says why; replacing the file clears both
-- [ ] Latin headings match Figma's width (pair kerning): "Forward Deployed"
-      in a kerned font is not wider than the native export
-- [ ] A layer with a stylistic set on (e.g. SUIT ss18 arrow) exports that
-      alternate glyph; a layer with Kerning turned off in Figma exports unkerned
-- [ ] A layer mixing two fonts (an arrow in another font) draws each run in its
-      own font
-- [ ] Body text with word joiners (U+2060) exports as real text, and a
-      line's last word lands where Figma put it (letter-spacing counts joiners)
-- [ ] A layer containing an em dash or thin space the font lacks stays real
-      text — only that character comes from Inter (Pretendard if it is CJK);
-      Result says "3 characters missing from the font (…): drawn with Inter";
-      turning off "Draw missing characters with a fallback font" in Options
-      makes that layer outlined again, and Start warns before export
-- [ ] A heading inside a component instance with vertical auto layout (hug)
-      and a divider below it exports with the divider still below the heading,
-      not on top of it; same for a text inside a group inside an auto-layout
-      column
-- [ ] Hyperlinks: a text layer with a URL link on part of its text exports as a
-      clickable area over exactly those characters (Preview: hover shows the
-      URL); "Keep hyperlinks" off in Options removes them; it is greyed out
-      when "Export all text as outlines" is on
-- [ ] An .otf (CFF) font file is accepted by the folder picker and by a per-style
-      pick, `pdffonts` shows it as "CID Type 0C" with no "Mismatch" warning from
-      `pdftotext`, and the text is selectable
-- [ ] Empty state: Start asks for a selection, the promise line is shown, no
-      "(0 pages)" in the button
-- [ ] Every control that does something shows a pointer cursor — preset tiles,
-      status cards, font rows, reason rows, links, and the library buttons
-      ("Delete saved copy", "Select a different file…"). Nothing that does
-      nothing shows one
-- [ ] Nothing is clipped — ascenders, descenders and g/j/y tails;
-      English detail lines wrap instead of being cut; long names end in "…"
+- [ ] Window opens at 440×640; the interface is dark whatever Figma's own theme is set to
+- [ ] The plugin opens on "Choose your pages" with **Import all n frames**, whatever is selected.
+      **Add n selected frames** follows the selection in Figma within a moment, and is off without one
+- [ ] Import all brings in the frames of the open Figma page, also those in sections. Hidden frames, loose
+      components and groups stay out, but can be added by selecting them
+- [ ] The list does not change when the selection in Figma changes. Switching to another Figma page and
+      adding frames there works too, and they come after the first page's
+- [ ] Rows show number, picture, name, size and number of images. Pictures arrive a few at a time while
+      Figma keeps responding
+- [ ] Dragging a row moves it, and the list scrolls along near its top and bottom edge. The same in the
+      grid. The sorting then says "Your order", and choosing a sorting puts the pages back
+- [ ] Clicking a page shows it in Figma. Arrow keys on the grip move it
+- [ ] An unticked page stays in its place, dimmed and without a number; the ones after it move up a number.
+      ✕ takes a page off the list, and Import all brings it back
+- [ ] Sort by canvas position, name or layer order (the layers panel from top to bottom), each also reversed
+- [ ] Deleting a page in Figma takes it off the list. Renaming or changing it updates its row and picture
+      within a second, and keeps the order and the ticks
+- [ ] A missing font and text that will be outlined each get a bar above Next, with the page numbers. The
+      pages have a warning sign that selects those layers in Figma. Unticking the page makes both go away
+- [ ] "Fix" opens the settings with the Fonts line open; "Show them" lists the text by reason
+- [ ] Figma Slides says "slides" everywhere, and Import all brings in the whole deck in its order
+
+## Settings (step 2)
+
+- [ ] Four presets, then five lines: Fonts, Images, Text and links, PDF details, Advanced. Each says in a few
+      words how it is set, and opens in place. They are still open after a visit to another screen
+- [ ] Target shows a size field. Typing "0.8" works, an emptied field goes back to the last value, and −/+ go
+      in steps of 1 MB (0.5 ↔ 1 at the bottom). The image sliders are off
+- [ ] Own values light up no preset, and "Back to Balanced" appears
+- [ ] Fonts: a missing font has a yellow box with "Add font file…", "Choose font folder…" and "Use outlines
+      for this font". Export stays off until one of them settles it
+- [ ] Clicking a font shows its styles, each with its own file. "Saved fonts" lists what is stored, and
+      "Delete all" asks first
+- [ ] PDF details: file name and title suggest the document's name, or the page's for a single page. Author
+      suggests "Creatives at Suraasa". An emptied field goes back to the suggestion. `pdfinfo` shows
+      everything that was typed
+- [ ] Largest image can't go below Smallest image
+- [ ] "Reset all settings" also resets the PDF details and the outlined fonts
+
+## Export (step 3)
+
+- [ ] The window shows the page it is on, a bar that only goes forward, and Cancel, which leads back to the
+      settings and saves nothing
+- [ ] A page that can't be exported stops the export with its number and name. No file is saved
+- [ ] When done: the first page, the file name, size, pages and seconds. Text and Images open to the details;
+      clicking a reason selects those layers in Figma
+- [ ] "Read the text inside the PDF" lists the real text, which can be selected and copied
+- [ ] "Export again" starts right away. "Done" closes the plugin, and the file is still there
+- [ ] Target says whether the file fits, and with which image settings
 
 ## Language & platform
 
@@ -171,22 +71,31 @@ Options tab is the build you mean to ship.
 - [ ] On macOS: `~/Library/Fonts` and `/Library/Fonts`, guidance mentions ⌘⇧G
 - [ ] Figma in the browser: export and download still work
 
-`npm run ui:preview` renders most of these without Figma:
-`?screen=fonts&theme=dark&lang=en-US&platform=win&frames=12&bare=1`
-(`screen` = `settings` / `frames` / `fonts` / `text` / `preview`; `text=clean`
-for a document with nothing to outline; `report=1` for the result card).
+`npm run ui:preview` shows the window in a browser with a stand-in for Figma behind it. The options are at the
+top of `tools/ui-preview.mjs`.
 
 ## Export behaviour
 
-- [ ] Button shows the right page count; progress reads like
-      "Page 3/8 · optimizing images 1/4"
-- [ ] The save dialog is pre-filled with `name_20260826134512.pdf`
-      (single frame → frame name, multiple → document name)
-- [ ] A canvas toast confirms the save; the report's first line has file name,
-      pages, size and elapsed time
+- [ ] The file is called what PDF details says, without a date
+- [ ] A message in Figma confirms the save
 
 ## Text embedding
 
+- [ ] Latin headings match Figma's width (pair kerning): "Forward Deployed"
+      in a kerned font is not wider than the native export
+- [ ] A layer with a stylistic set on (e.g. SUIT ss18 arrow) exports that
+      alternate glyph; a layer with Kerning turned off in Figma exports unkerned
+- [ ] A layer mixing two fonts (an arrow in another font) draws each run in its
+      own font
+- [ ] Body text with word joiners (U+2060) exports as real text, and a
+      line's last word lands where Figma put it (letter-spacing counts joiners)
+- [ ] A heading inside a component instance with vertical auto layout (hug)
+      and a divider below it exports with the divider still below the heading,
+      not on top of it; same for a text inside a group inside an auto-layout
+      column
+- [ ] An .otf (CFF) font file is accepted by the folder picker and by a per-style
+      pick, `pdffonts` shows it as "CID Type 0C" with no "Mismatch" warning from
+      `pdftotext`, and the text is selectable
 - [ ] A single text node mixing Regular and Bold → only the bold part is bold in
       the PDF, and `pdffonts` lists both weights as embedded subsets
 - [ ] A layer with two solid colours and a coloured link mid-sentence exports as
@@ -218,9 +127,8 @@ for a document with nothing to outline; `report=1` for the result card).
 - [ ] Baseline snap: in the exported PDF's content stream every `Tm` y of our
       text equals Figma's own PDF export for the same layer (integer baselines,
       e.g. 376 not 376.45) and `npm run compare` reports no vertical shift
-- [ ] Fonts screen: Inter shows "v3.19 · the build Figma bundles", Pretendard
-      shows its version, and an uploaded file shows "file vX.Y" read from the
-      font; stored fonts list the version too
+- [ ] Settings, Fonts, then Inter: shows "Downloaded for you" and its version, and an uploaded file shows
+      its name and the version read from the font
 - [ ] Font build check: with a font Figma renders in one build and a *different*
       build uploaded for a family that is not in the catalog (e.g. upload an
       older/newer version of a custom font), the export keeps that font's text
@@ -237,19 +145,18 @@ for a document with nothing to outline; `report=1` for the result card).
 - [ ] With Wi-Fi turned off after the pre-flight check passed, an export whose
       catalog font can't be fetched at draw time ends with "could not be drawn"
       and saves nothing, instead of a PDF with missing text
-- [ ] Clicking a reason in the report selects those layers on the canvas
-- [ ] With frames selected, editing a text (characters, font, size) or swapping
-      an image inside one of them refreshes the pre-flight rows within a second
-      while a manual order and exclusions in the Pages screen are kept
+- [ ] Clicking a reason on the last screen selects those layers on the canvas
+- [ ] Editing a text (characters, font, size) or swapping an image on a page of the list
+      refreshes the notices within a second while the order and the ticks are kept
 
 ## Fonts & fallback
 
-- [ ] Selecting pages with a Google font that is not in the checked list (e.g. Caveat): the
-      Export button reads "Getting fonts… n of m" for a moment, then turns on
-- [ ] Selecting pages with a paid font (e.g. Times New Roman): Export is off, the footer names the font and
-      "Fix in Fonts" opens the Fonts tab. Adding the file, or ticking "Use outlines for this font", turns it on.
-      Closing and reopening the plugin forgets the tick
-- [ ] With the internet off, a Google font shows "the download failed" with Try again, and Export is off
+- [ ] Adding pages with a Google font that is not in the checked list (e.g. Caveat): the settings
+      say "Getting fonts… n of m" for a moment, then Export turns on
+- [ ] Adding pages with a paid font (e.g. Times New Roman): Export is off, the bar at the bottom names the
+      font and the Fonts line is open. Adding the file, or ticking "Use outlines for this font", turns it
+      on. Closing and reopening the plugin forgets the tick
+- [ ] With the internet off, a Google font says "The download didn’t work" with Try again, and Export is off
 - [ ] The stress test file: pages 4, 5 and 7 have real text (`pdffonts -f 4 -l 7`), the links on page 2 jump to
       their pages, the QR code and the tiles are crisp in Preview, and "Cut off here" is cut off
 - [ ] A catalog font (e.g. Nanum Gothic) is embedded with no upload needed
@@ -272,48 +179,26 @@ for a document with nothing to outline; `report=1` for the result card).
 - [ ] "Open Sans" / "Condensed Bold" (variable Open Sans installed) gets
       `OpenSans_Condensed-Bold.ttf`, not the normal-width Bold; with no
       Condensed file in the folder the font is reported as weight missing
-- [ ] The scan summary counts what happened per font: added, several matching
-      files (newest used), could not be saved (with the reason), weight missing,
-      variable only, unusable, not in this folder; with an unreadable file in
-      the folder the wording changes to "not found (scan incomplete)"
-- [ ] "Added N" only counts fonts the plugin confirmed saving; fill the storage
-      close to 5 MB first and the summary reports the failed saves
-- [ ] After a folder scan the result stays on the Fonts screen (a two-line box:
-      "Folder scan: 3 added · 4 out of room · 1 not found", then "X needed,
-      Y free" with "Retry N") until it is closed or the next scan starts — also
-      after switching screens and back; no toast is involved
-- [ ] Each font row is two lines and the second says what the scan found:
-      "no room · size · file" with a Retry button in place of Add; "not in that
-      folder"; "family in the folder, not this weight"; "only a variable file —
-      use its static folder"; "not found — scan incomplete". Never a bare "no
-      file" for a font the scan found; no text-node counts, no paragraphs
-      between the rows, and a long file name never hides the reason
-- [ ] With the storage nearly full: scan, delete a stored font, press Retry on
-      the row (or "Retry N" in the box) — the font is saved without picking the
-      folder again and the row switches to the file; a font larger than 5 MB
-      says so instead of offering Retry
-- [ ] Storage use ("storage X of 5.0MB" and the bar) shows at the top of the
-      Fonts screen; the folder button reads "Choose font folder…" and the line
-      under it says the greyed-out files are normal
-- [ ] Nothing stored is deleted automatically when a scan runs out of room —
-      deleting is always the user's click under "Stored fonts"
+- [ ] After looking for font files, a box says how many were added, how many styles are still missing and why:
+      the style was not found, only a variable file, unusable, not among these files, or could not be saved
+- [ ] Only files the plugin confirmed saving count as added; fill the storage close to 5 MB first and the
+      box says how much room is needed and free, with "Try saving again"
+- [ ] The box stays until it is closed or the next search starts, also after visiting another screen. It goes
+      away by itself when every font was found
+- [ ] With the storage nearly full: choose the folder, delete a saved font, then "Try saving again" saves the
+      rest without choosing the folder again
+- [ ] "Saved fonts, 1.2 of 5 MB" is at the bottom of the Fonts line and opens the list of files
+- [ ] Nothing saved is deleted automatically when there is no room left
 - [ ] macOS: Helvetica Neue "Medium Italic" and "Thin Italic" from the .ttc are
       stored without a "will export as Medium weight" warning (their italic
       bits are unset in the file; the name decides)
-- [ ] Embedding flag: a font whose OS/2 fsType is Restricted only is refused by
-      Add ("license flag forbids embedding") and by the folder scan (row says
-      "the folder's file forbids embedding"); Futura Medium (Restricted +
-      Preview & Print) and DIN Alternate (Preview & Print) are accepted;
-      Helvetica Neue (Installable) and Apple SD Gothic Neo (Editable) too
-- [ ] A restricted font stored by an older version is re-read on open, flagged
-      on the Fonts screen and in the pre-flight, and its text stays as outlines
-      at export with the reason in the report — the export finishes and the PDF
-      is written; it never stops with "text would be lost"
-- [ ] Retry can't be double-counted: click Retry twice quickly (or Retry N while
-      a row retry is running) and the added count rises by one per font; a retry
-      answered after a new folder scan starts does not touch the new result
+- [ ] A font whose OS/2 fsType is Restricted only is refused, with the reason; Futura Medium (Restricted +
+      Preview & Print) and DIN Alternate (Preview & Print) are accepted; Helvetica Neue (Installable) too
+- [ ] A restricted font saved by an older version is read again on open and counts as missing, so Export stays
+      off until there is another file or its text may be outlined
+- [ ] Clicking "Try saving again" twice quickly counts every font once
 - [ ] Opening a file whose stored font has no version or embedding data does not
-      loop: the Fonts screen settles and the font list is not rewritten
+      loop: the Fonts line settles and the font list is not rewritten
       repeatedly (watch the console/Network idle after the panel loads)
 - [ ] A font file whose glyph table is broken is skipped as one candidate: the
       scan reads the rest of the folder, counts it under "scan incomplete", and
@@ -325,11 +210,6 @@ for a document with nothing to outline; `report=1` for the result card).
       over 32 MB whose names don't match skipped (4 of 370, reported as not
       checked) the peak is 400 MB in 0.6 s. The 64 MB cap is on retained faces,
       not on the peak
-- [ ] A font outside the catalog shows "Font file required" and stays as
-      outlines — the Start row warns with the font's name and "Fonts ›" opens
-      the Fonts screen
-- [ ] Offline (Wi-Fi off): catalog fonts fall back to outlines and the PDF still
-      exports cleanly
 
 ## Images
 
@@ -337,18 +217,12 @@ for a document with nothing to outline; `report=1` for the result card).
       `pdfimages -list` shows the original dimensions and encoding
 - [ ] An oversized screenshot is downscaled; no image exceeds its target
 - [ ] Transparent PNGs stay PNG (no black boxes)
-- [ ] Options → "Trim pictures to the visible area" is on by default. With a
-      document whose fills are cropped, the exported PDF carries piece-sized
-      images (`pdfimages -list`), they sit where Figma draws them, and the same
-      export with the toggle off is larger
-- [ ] The Images tab status line reads "Trim pictures to the visible area: on ·
-      applies to N partly visible images" (off → "… are stored in full"), and
-      "Options ›" opens the Options tab
-- [ ] The Images list columns are Visible area · Original · Stored · Trimmed; a
-      trimmed row's Stored is the piece size, and a row clipped by its frame
-      shows "none" under Trimmed with the note below the list
-- [ ] The result card counts trimmed images, and any that fell back say they
-      were downscaled in full instead
+- [ ] Advanced: "Trim images to the visible part" is on by default. With a document whose fills are cropped,
+      the exported PDF carries piece-sized images (`pdfimages -list`), they sit where Figma draws them, and
+      the same export with it off is larger
+- [ ] "See all n images" lists every image with its size now and in the PDF, and says "trimmed" for a piece.
+      Clicking a name selects the layers in Figma
+- [ ] The Images line on the last screen counts trimmed images, and any that could not be trimmed
 - [ ] A rotated CROP fill, a FILL at 90°, and a photo with EXIF orientation 6
       all come out in the same place as Figma draws them
 - [ ] A cropped or aspect-mismatched fill keeps the density its visible part
@@ -422,5 +296,5 @@ pdffonts out.pdf                  # Type 3 count should match the outline count
 - [ ] No paragraph appears twice — once garbled, once whole. That means glyphs
       were hidden but not removed, and a parser reads both
 - [ ] The name/heading line is intact (no doubled or mixed-in letters)
-- [ ] "Check what a parser reads" in the report matches what `pdftotext` prints
+- [ ] "Read the text inside the PDF" matches what `pdftotext` prints
 - [ ] With every font embedded, `pdffonts` shows no Type 3 at all

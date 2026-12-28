@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { pdfFileName, pdfTitle, sanitizeFileName, suggestFileName } from '../src/lib/fileName'
+import { pdfFileName, sanitizeFileName, suggestName } from '../src/lib/fileName'
 import { isTimeoutError, withTimeout } from '../src/lib/withTimeout'
 
 describe('sanitizeFileName', () => {
@@ -53,18 +53,9 @@ describe('pdfFileName', () => {
     expect(pdfFileName('\ud3ec\ud2b8\ud3f4\ub9ac\uc624')).toBe('\ud3ec\ud2b8\ud3f4\ub9ac\uc624.pdf')
     expect(pdfFileName('a/b')).toBe('a b.pdf')
   })
-})
 
-describe('pdfTitle', () => {
-  it('drops the extension and the timestamp of a suggested name', () => {
-    const suggested = suggestFileName(['a', 'b'], "Learner's Handbook", new Date(2026, 11, 28))
-    expect(pdfTitle(`${suggested}.pdf`)).toBe("Learner's Handbook")
-  })
-
-  it('leaves other names and other numbers alone', () => {
-    expect(pdfTitle('Handbook_2026.pdf')).toBe('Handbook_2026')
-    expect(pdfTitle('Handbook')).toBe('Handbook')
-    expect(pdfTitle('_20261228144031.pdf')).toBe('_20261228144031')
+  it('does not add it twice', () => {
+    expect(pdfFileName('Handbook.pdf')).toBe('Handbook.pdf')
   })
 })
 
@@ -92,30 +83,17 @@ describe('withTimeout', () => {
   })
 })
 
-describe('suggestFileName', () => {
-  const NOW = new Date('2026-08-21T13:39:11')
-
-  it('one frame: its name plus a timestamp', () => {
-    expect(suggestFileName(['\uc774\ub825\uc11c_\uad6d\ubb38'], 'Playground', NOW)).toBe(
-      '\uc774\ub825\uc11c_\uad6d\ubb38_20260821133911'
-    )
+describe('suggestName', () => {
+  it('one page goes by its own name', () => {
+    expect(suggestName(['01 Cover'], 'Portfolio')).toBe('01 Cover')
   })
 
-  it('several frames: document name plus a timestamp, so exports do not overwrite each other', () => {
-    expect(suggestFileName(['01 Cover', '02 About'], 'Portfolio', NOW)).toBe(
-      'Portfolio_20260821133911'
-    )
+  it('more pages go by the name of the document', () => {
+    expect(suggestName(['01 Cover', '02 About'], "Learner's Handbook")).toBe("Learner's Handbook")
+    expect(suggestName([], 'Portfolio')).toBe('Portfolio')
   })
 
-  it('no selection: document name plus a timestamp', () => {
-    expect(suggestFileName([], 'Portfolio', NOW)).toBe('Portfolio_20260821133911')
-  })
-
-  it('frame names follow the file name rules too', () => {
-    expect(suggestFileName(['A/B: draft?'], 'doc', NOW)).toBe('A B draft_20260821133911')
-  })
-
-  it('pads single-digit month, day, hour, minute and second', () => {
-    expect(suggestFileName(['x'], 'doc', new Date('2026-01-05T09:07:03'))).toBe('x_20260105090703')
+  it('page names follow the file name rules too', () => {
+    expect(suggestName(['A/B: draft?'], 'doc')).toBe('A B draft')
   })
 })

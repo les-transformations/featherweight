@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fontKey } from '../src/lib/fontInventory'
 import { FontUsage, StoredFont } from '../src/lib/types'
 import { FoundFont, ScanResult } from '../src/ui/fontFolder'
-import { SaveDeps, saveFoundFonts, scanDetailLines, scanSummary } from '../src/ui/fontScanSave'
+import { SaveDeps, saveFoundFonts, scanDetailLines } from '../src/ui/fontScanSave'
 
 const usage = (family: string, style: string): FontUsage => ({
   family,
@@ -181,7 +181,7 @@ describe('scanDetailLines', () => {
     expect(lines).toHaveLength(4)
     expect(lines[0]).toMatch(/^1 font had multiple matching files/)
     expect(lines[1]).toBe('The required style was not found for 1 font.')
-    expect(lines[2]).toBe('1 not in this folder')
+    expect(lines[2]).toBe('1 style is not among these files.')
     expect(lines[3]).toBe(
       'Scan incomplete: 3 files were not checked because the scan limit was reached.'
     )
@@ -189,8 +189,8 @@ describe('scanDetailLines', () => {
   })
 })
 
-describe('scanSummary', () => {
-  it('added count first, then the reasons for the rest', () => {
+describe('scanDetailLines: the reasons', () => {
+  it('says why each of the rest was not added', () => {
     const result = scan([], {
       reasons: new Map([
         [fontKey(usage('A', 'Bold')), 'style-missing'],
@@ -198,20 +198,18 @@ describe('scanSummary', () => {
         [fontKey(usage('C', 'Regular')), 'family-missing']
       ])
     })
-    const text = scanSummary(result, {
+    const text = scanDetailLines(result, {
       saved: 2,
       failed: 1,
       alternatives: 1,
       lastError: 'quota exceeded',
       savedKeys: [],
       failures: new Map()
-    })
-    expect(text).toContain('Added 2 fonts')
+    }).join('\n')
     expect(text).toContain('1 font had multiple matching files')
-    expect(text).toContain('Could not save 1 font. Details: quota exceeded')
     expect(text).toContain('The required style was not found for 1 font')
     expect(text).toContain('Only variable files were found for 1 font')
-    expect(text).toContain('1 not in this folder')
+    expect(text).toContain('1 style is not among these files.')
     expect(text).not.toContain('incomplete')
   })
 
@@ -222,18 +220,18 @@ describe('scanSummary', () => {
       brokenFaces: 1,
       unread: 30
     })
-    const text = scanSummary(result, {
+    const text = scanDetailLines(result, {
       saved: 0,
       failed: 0,
       alternatives: 0,
       lastError: '',
       savedKeys: [],
       failures: new Map()
-    })
+    }).join('\n')
     expect(text).toContain('The scan is incomplete for 1 font.')
     expect(text).toContain(
       'Scan incomplete: Could not read 2 files. Could not read 1 font style in collections. 30 files were not checked because the scan limit was reached.'
     )
-    expect(text).not.toContain('not in this folder')
+    expect(text).not.toContain('not among these files')
   })
 })

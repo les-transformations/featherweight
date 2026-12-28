@@ -2,11 +2,11 @@ import { aggregateFontUsage, sampleCodePoints } from '../lib/fontInventory'
 import { Rect } from '../lib/clipRect'
 import { PixelSize } from '../lib/imageDensity'
 import { transformScale } from '../lib/imageTarget'
-import { FontUsage, FrameItem, PreflightFrame, RawFontSegment, TextReject } from '../lib/types'
+import { PageScan, RawFontSegment } from '../lib/types'
 import { clipFor, imageUsagesOf } from './images'
 import { knownSize, persistEdgeCache, readSize, rememberSize } from './imageSize'
 import { isTemporary } from './temporary'
-import { screenTextNode } from './text'
+import { isOffPage, screenTextNode } from './text'
 
 const EXPORTABLE_TYPES = [
   'FRAME',
@@ -22,8 +22,8 @@ type ExportableType = (typeof EXPORTABLE_TYPES)[number]
 
 export type ExportableNode = SceneNode & { type: ExportableType }
 
-const THUMB_LONG_EDGE = 160
-const THUMB_CONCURRENCY = 6
+/** Sharp enough for the page shown while exporting, on a screen with double pixels */
+const THUMB_LONG_EDGE = 320
 
 export function isExportable(node: BaseNode): node is ExportableNode {
   return (EXPORTABLE_TYPES as readonly string[]).includes(node.type)
@@ -52,44 +52,32 @@ export function expandContainers(nodes: readonly SceneNode[]): ExportableNode[] 
   return out
 }
 
-export function exportableSelection(): ExportableNode[] {
-  const picked = expandContainers(figma.currentPage.selection)
-  if (picked.length > 0) return picked
+/** The selected frames, and the ones in a selected section or row of slides */
+export function selectedPages(): ExportableNode[] {
+  return expandContainers(figma.currentPage.selection)
+}
 
+/**
+ * Every frame that lies on the Figma page itself or in a section of it. Hidden ones stay out, and so do loose
+ * components and groups, which are rarely meant as pages. Those can still be added by selecting them.
+ */
+export function framesOnCanvas(): ExportableNode[] {
   if (figma.editorType === 'slides') {
     return figma.currentPage
       .findAllWithCriteria({ types: ['SLIDE'] })
       .filter((node) => !isTemporary(node)) as ExportableNode[]
   }
-  return []
-}
 
-export type SelectionScan = {
-  items: FrameItem[]
-  fonts: FontUsage[]
-  frames: PreflightFrame[]
-  textRejects: TextReject[]
-}
-
-export function listItems(nodes: readonly ExportableNode[]): FrameItem[] {
-  return nodes.map((node) => ({
-    id: node.id,
-    name: node.name,
-    width: Math.round(node.width),
-    height: Math.round(node.height),
-    x: node.x,
-    y: node.y,
-    imageCount: 0,
-    textCount: 0,
-    layerIndex: layerIndexOf(node)
-  }))
-}
-
-function layerIndexOf(node: SceneNode): number {
-  const siblings = node.parent?.children
-  if (siblings === undefined) return 0
-  const index = siblings.indexOf(node)
-  return index < 0 ? 0 : siblings.length - 1 - index
+  const out: ExportableNode[] = []
+  const look = (nodes: readonly SceneNode[]): void => {
+    for (const node of nodes) {
+      if (!node.visible || isTemporary(node)) continue
+      if (node.type === 'FRAME') out.push(node)
+      else if (node.type === 'SECTION') look(node.children)
+    }
+  }
+  look(figma.currentPage.children)
+  return out
 }
 
 const SLICE_MS = 8
@@ -98,73 +86,63 @@ function yieldToEditor(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-export async function scanSelection(
-  nodes: readonly ExportableNode[],
+export type ScannedPage = {
+  scan: PageScan
+  /** Every layer that was looked at, to tell later whether a deleted layer was on this page */
+  inside: ReadonlySet<string>
+}
+
+/** Null when `isStale` turned true on the way */
+export async function scanPage(
+  node: ExportableNode,
   isStale: () => boolean
-): Promise<SelectionScan | null> {
-  const items: FrameItem[] = []
-  const frames: PreflightFrame[] = []
-  const segments: RawFontSegment[] = []
-  const textRejects: TextReject[] = []
-  const slice = { since: Date.now() }
-
-  for (const node of nodes) {
-    const scan = await scanNode(node, slice, isStale)
-    if (scan === null) return null
-    segments.push(...scan.fontSegments)
-    textRejects.push(...scan.textRejects)
-
-    items.push({
-      id: node.id,
-      name: node.name,
-      width: Math.round(node.width),
-      height: Math.round(node.height),
-      x: node.x,
-      y: node.y,
-      layerIndex: layerIndexOf(node),
-      imageCount: new Set(scan.images.map((usage) => usage.imageHash)).size,
-      textCount: scan.textCount
-    })
-
-    const scale = transformScale(node.absoluteTransform)
-    frames.push({
+): Promise<ScannedPage | null> {
+  const found = await scanNode(node, isStale)
+  if (found === null) return null
+  const scale = transformScale(node.absoluteTransform)
+  return {
+    scan: {
       id: node.id,
       longEdge: Math.max(node.width * scale.x, node.height * scale.y),
-      images: scan.images
-    })
+      images: found.images,
+      textCount: found.textCount,
+      fonts: aggregateFontUsage(found.fontSegments),
+      textRejects: found.textRejects
+    },
+    inside: found.inside
   }
-
-  return { items, fonts: aggregateFontUsage(segments), frames, textRejects }
 }
 
-type Scan = {
-  images: PreflightFrame['images']
-  textCount: number
+type Scan = Pick<PageScan, 'images' | 'textCount' | 'textRejects'> & {
   fontSegments: RawFontSegment[]
-  textRejects: TextReject[]
+  inside: Set<string>
 }
 
-async function scanNode(
-  root: ExportableNode,
-  slice: { since: number },
-  isStale: () => boolean
-): Promise<Scan | null> {
-  const scan: Scan = { images: [], textCount: 0, fontSegments: [], textRejects: [] }
+async function scanNode(root: ExportableNode, isStale: () => boolean): Promise<Scan | null> {
+  const scan: Scan = {
+    images: [],
+    textCount: 0,
+    fontSegments: [],
+    textRejects: [],
+    inside: new Set()
+  }
+  let since = Date.now()
   const stack: Array<{ node: SceneNode; clip: Rect | null }> = [
     { node: root, clip: clipFor(root, null) }
   ]
 
   while (stack.length > 0) {
-    if (Date.now() - slice.since >= SLICE_MS) {
+    if (Date.now() - since >= SLICE_MS) {
       await yieldToEditor()
       if (isStale()) return null
-      slice.since = Date.now()
+      since = Date.now()
     }
 
     const { node: current, clip } = stack.pop() as { node: SceneNode; clip: Rect | null }
     if (current.visible === false) continue
+    scan.inside.add(current.id)
 
-    if (current.type === 'TEXT' && current.characters !== '') {
+    if (current.type === 'TEXT' && current.characters !== '' && !isOffPage(current, root)) {
       scan.textCount += 1
       collectFonts(current, scan.fontSegments)
       const screened = screenTextNode(current, root)
@@ -248,27 +226,13 @@ export async function imageEdges(
 }
 
 export async function renderThumbs(
-  nodes: readonly ExportableNode[],
-  isStale: () => boolean,
-  onBatch?: (batch: Array<{ id: string; thumb: Uint8Array }>) => void
+  nodes: readonly ExportableNode[]
 ): Promise<Array<{ id: string; thumb: Uint8Array }>> {
-  const out: Array<{ id: string; thumb: Uint8Array }> = []
-
-  for (let start = 0; start < nodes.length; start += THUMB_CONCURRENCY) {
-    if (isStale()) break
-    const chunk = nodes.slice(start, start + THUMB_CONCURRENCY)
-    const thumbs = await Promise.all(chunk.map(renderThumb))
-    if (isStale()) break
-    const batch: Array<{ id: string; thumb: Uint8Array }> = []
-    chunk.forEach((node, index) => {
-      const thumb = thumbs[index]
-      if (thumb !== null) batch.push({ id: node.id, thumb })
-    })
-    out.push(...batch)
-    if (batch.length > 0 && onBatch !== undefined) onBatch(batch)
-  }
-
-  return out
+  const thumbs = await Promise.all(nodes.map(renderThumb))
+  return nodes.flatMap((node, index) => {
+    const thumb = thumbs[index]
+    return thumb === null ? [] : [{ id: node.id, thumb }]
+  })
 }
 
 async function renderThumb(node: ExportableNode): Promise<Uint8Array | null> {

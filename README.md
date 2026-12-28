@@ -51,13 +51,18 @@ You can keep both. For the fixes listed below, run the one named **Featherweight
 
 ## Export a PDF
 
-1. Select the frames you want. In Figma Slides, select nothing to export the whole deck.
-2. Run the plugin and look at the **Start** tab. It lists anything that needs you, such as a missing
-   font.
-3. Check the page order in the **Order** tab.
-4. Choose an image quality: Sharp, Balanced or Smallest. Choose Target to name a file size instead.
-5. Click **Export PDF**. The **Result** tab shows the size, and any text that was not exported with
-   real fonts.
+The plugin takes you through three steps.
+
+1. **Pages.** Bring in all frames of the Figma page, or select some and add only those. Drag them into
+   order, and untick what shouldn't be in the PDF. The list stays as it is while you click around in
+   Figma. Anything that needs attention, such as a missing font, is shown here with its page number.
+2. **Settings.** Choose an image quality: Sharp, Balanced or Smallest. Choose Target to name a file size
+   instead. Most of the time you can then click **Export**. The lines below are for fonts, images, links,
+   PDF details (file name, title, author, subject and keywords) and rarely used settings.
+3. **Export.** You see which page it is on and can cancel. When the file is saved, you see its size and
+   any text that was not exported with real fonts.
+
+If a page can't be exported, the plugin stops and names it. You never get a PDF with a page missing.
 
 ### Before you share it
 
@@ -92,7 +97,7 @@ drawings, which made the file bigger.
 - **Screen readers.** PDFs keep the hidden labels that tell a screen reader what to read and in which
   order, links included. Copied text comes out in the right order too. As in Figma's own PDFs, headings
   are not marked as headings and pictures have no description.
-- **Every free Google font.** Any Google font on your pages is downloaded as soon as you select them, about
+- **Every free Google font.** Any Google font on your pages is downloaded as soon as you add them, about
   2,000 families in all. Before, it was 60.
 - **No silent outlines.** When a paid or custom font is missing, the plugin names it and Export stays off
   until you add its file or choose outlines for that font.
@@ -102,9 +107,11 @@ drawings, which made the file bigger.
 - **Hidden text stays hidden.** Text cut off by its frame, or cut short with "…", looks the same as in Figma.
 - **One problem, one text box.** A text box that can't become real text no longer takes the rest of the
   page with it.
+- **Three clear steps.** Pages, Settings, Export. The original has six tabs and exports whatever is selected
+  at that moment.
 - **Suraasa's details on every PDF.** Author is "Creatives at Suraasa", content creator is "Suraasa", and
   encoding software is "Featherweight" with its version. The title is the document name, and the
-  language is set to English.
+  language is set to English. You can change the title and author, and add a subject and keywords.
 - **English only.** The plugin is in English whatever language Figma is set to.
 
 ## Fonts
@@ -114,7 +121,7 @@ Text in Arabic, Urdu, Hebrew, Hindi, Bengali, Tamil, Telugu and Thai becomes rea
 has those letters.
 
 **Any other font**, such as Times New Roman, needs its file once. Figma doesn't give font files to plugins.
-Until the plugin has it, Export stays off. In the **Fonts** tab you can:
+Until the plugin has it, Export stays off. Under **Fonts** in the settings you can:
 
 - add its TTF or OTF file, or pick the folder your fonts are in. On a Mac, Times New Roman is in
   `/System/Library/Fonts/Supplemental`
@@ -131,8 +138,8 @@ shape with their size, such as DM Sans in very small or large text.
 ## What still exports as drawings
 
 These look right in the PDF, but they add to the file size. You can still search for most of this text,
-because Figma adds a hidden copy of it, but some letters may be missing when you copy it. The Result tab
-lists it all, and clicking a line selects the text in Figma.
+because Figma adds a hidden copy of it, but some letters may be missing when you copy it. The Pages step
+shows it before you export, and clicking a line selects the text in Figma.
 
 - Rotated or flipped text, and text on a path
 - Text with a gradient or image fill, an outline, a shadow or a blur
@@ -168,7 +175,10 @@ npm run package   # after a build: make the release zip in dist/
 
 To try a local build, import the `manifest.json` that `npm run build` creates in this folder.
 
-The author, creator, encoding software and language are set in `src/ui/pdf.ts`.
+`npm run ui:preview` shows the plugin's window in a browser, with a stand-in for Figma behind it.
+
+The suggested author is set in `src/lib/pdfDetails.ts`, and the creator, encoding software and language in
+`src/ui/pdf.ts`.
 
 `package.json` still has the original plugin's Figma ID. Replace it with your own before publishing
 this version anywhere on Figma.

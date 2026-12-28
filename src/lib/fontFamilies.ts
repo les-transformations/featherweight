@@ -52,12 +52,3 @@ export function fontFamilies(
 
   return rows.sort((a, b) => b.problems - a.problems || a.family.localeCompare(b.family, undefined))
 }
-
-export function visibleStyles(
-  row: FontFamilyRow,
-  limit: number
-): { shown: FamilyStyle[]; rest: number } {
-  if (row.styles.length <= limit) return { shown: row.styles, rest: 0 }
-  const keep = Math.max(limit, row.problems)
-  return { shown: row.styles.slice(0, keep), rest: row.styles.length - keep }
-}

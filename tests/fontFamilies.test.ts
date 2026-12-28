@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fontFamilies, visibleStyles } from '../src/lib/fontFamilies'
+import { fontFamilies } from '../src/lib/fontFamilies'
 import { FontUsage, StoredFont } from '../src/lib/types'
 
 function usage(family: string, style: string, weight = 400): FontUsage {
@@ -89,37 +89,5 @@ describe('fontFamilies', () => {
       []
     )
     expect(rows.map((row) => row.family)).toEqual(['Arial', OUTSIDE, CATALOG])
-  })
-})
-
-describe('visibleStyles', () => {
-  const many = fontFamilies(
-    ['Regular', 'Medium', 'SemiBold', 'Bold', 'Black', 'Light'].map((style) =>
-      usage(CATALOG, style)
-    ),
-    []
-  )[0]
-
-  it('shows everything within the limit', () => {
-    expect(visibleStyles(many, 10)).toEqual({ shown: many.styles, rest: 0 })
-  })
-
-  it('folds from the end when over the limit', () => {
-    const { shown, rest } = visibleStyles(many, 4)
-    expect(shown).toHaveLength(4)
-    expect(rest).toBe(2)
-  })
-
-  it('never folds a badge with a problem', () => {
-    const row = fontFamilies(
-      ['A', 'B', 'C', 'D', 'E'].map((style) => usage(OUTSIDE, style)),
-      [stored(OUTSIDE, 'A'), stored(OUTSIDE, 'B')]
-    )[0]
-    expect(row.problems).toBe(3)
-
-    const { shown, rest } = visibleStyles(row, 2)
-    expect(shown.filter((style) => style.problem)).toHaveLength(3)
-    expect(shown).toHaveLength(3)
-    expect(rest).toBe(2)
   })
 })

@@ -2,6 +2,7 @@ export const TMP_NODE_NAME = '__sheaf_tmp__'
 export const TMP_MARK_KEY = 'sheaf.tmp'
 import type { MessageKey } from './i18n'
 import type { PixelSize } from './imageDensity'
+import type { PdfDetails } from './pdfDetails'
 
 export const SETTINGS_KEY = 'sheaf.settings.v1'
 
@@ -51,11 +52,27 @@ export type FrameItem = {
   height: number
   x: number
   y: number
-  imageCount: number
-  textCount: number
   layerIndex: number
-  thumb?: Uint8Array
+  /** Which page of the Figma file it is on */
+  canvas: number
+  /** Goes up when something on the page changes */
+  version: number
 }
+
+/** What is on one page: everything needed to say how its export will turn out */
+export type PageScan = {
+  id: string
+  longEdge: number
+  images: ImageUsage[]
+  textCount: number
+  fonts: FontUsage[]
+  textRejects: TextReject[]
+}
+
+export type PageSource = 'all' | 'selection'
+
+/** How many pages there are to bring in, and how many of them are not in the list yet */
+export type Available = Record<PageSource, { total: number; fresh: number }>
 
 export type RGBA = { r: number; g: number; b: number; a: number }
 
@@ -176,14 +193,35 @@ export interface SettingsSaveHandler extends EventHandler {
   handler: (value: Settings) => void
 }
 
-export interface SelectionHandler extends EventHandler {
-  name: 'selection'
+export interface AvailableHandler extends EventHandler {
+  name: 'pages:available'
+  handler: (available: Available) => void
+}
+
+export interface PagesAddHandler extends EventHandler {
+  name: 'pages:add'
+  handler: (source: PageSource) => void
+}
+
+export interface PagesRemoveHandler extends EventHandler {
+  name: 'pages:remove'
+  handler: (ids: string[]) => void
+}
+
+/** The whole list, in the order the pages were added */
+export interface PagesHandler extends EventHandler {
+  name: 'pages'
   handler: (items: FrameItem[]) => void
 }
 
-export interface FontsHandler extends EventHandler {
-  name: 'fonts'
-  handler: (items: FontUsage[]) => void
+export interface PageScanHandler extends EventHandler {
+  name: 'pages:scan'
+  handler: (scan: PageScan) => void
+}
+
+export interface ImageSizesHandler extends EventHandler {
+  name: 'images:sizes'
+  handler: (sizes: Record<string, PixelSize>) => void
 }
 
 export interface FrameThumbsHandler extends EventHandler {
@@ -194,11 +232,6 @@ export interface FrameThumbsHandler extends EventHandler {
 export interface FrameThumbsRequestHandler extends EventHandler {
   name: 'frames:thumbs:request'
   handler: (ids: string[]) => void
-}
-
-export interface FrameMetaHandler extends EventHandler {
-  name: 'frames:meta'
-  handler: (meta: Array<{ id: string; imageCount: number; textCount: number }>) => void
 }
 
 export type ImageUsage = {
@@ -231,18 +264,13 @@ export type Preflight = {
   imageEdges: Record<string, number>
   imageSizes?: Record<string, PixelSize>
   textRejects: TextReject[]
-  sizing?: boolean
-}
-
-export interface PreflightHandler extends EventHandler {
-  name: 'preflight'
-  handler: (preflight: Preflight) => void
 }
 
 export type ExportRequest = {
   order: string[]
   settings: Settings
   fileName: string
+  details: PdfDetails
   /** Fonts the user chose to export as outlines */
   outlineFonts?: FontRef[]
 }
@@ -257,7 +285,14 @@ export interface CancelHandler extends EventHandler {
   handler: () => void
 }
 
-export type Progress = { label: string; current: number; total: number }
+export type Progress = {
+  /** What it is doing right now */
+  label: string
+  current: number
+  total: number
+  /** The page it is on, from 1 */
+  page?: number
+}
 
 export interface ProgressHandler extends EventHandler {
   name: 'progress'
@@ -342,7 +377,6 @@ export type DoneReport = {
   fit?: FitReport
   fileName: string
   cancelled: boolean
-  skipped: Array<{ id: string; name: string; reason: Reason }>
 }
 
 export interface DoneHandler extends EventHandler {
@@ -576,7 +610,15 @@ export interface ToastHandler extends EventHandler {
   handler: (message: string) => void
 }
 
+/** Why an export stopped, in words, and what the program itself said about it */
+export type ExportProblem = { message: string; detail?: string }
+
+export interface CloseHandler extends EventHandler {
+  name: 'close'
+  handler: () => void
+}
+
 export interface ErrorHandler extends EventHandler {
   name: 'error'
-  handler: (payload: { message: string }) => void
+  handler: (problem: ExportProblem) => void
 }

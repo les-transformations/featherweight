@@ -7,6 +7,7 @@ import {
   DoneReport,
   ErrorHandler,
   ExportHandler,
+  ExportProblem,
   ExportRequest,
   FitDirectHandler,
   FitDirectResultHandler,
@@ -20,7 +21,6 @@ import {
   StoredFont,
   ToastHandler
 } from '../lib/types'
-import { pdfTitle } from '../lib/fileName'
 import { formatBytes } from '../lib/fontStore'
 import { formatReason, t } from '../lib/i18n'
 import { processedImagesArePresent } from '../lib/pdfIntegrity'
@@ -36,7 +36,6 @@ export type ExportReport = {
   byteLength: number
   pageCount: number
   elapsedMs: number
-  skipped: DoneReport['skipped']
   imagesProcessed: number
   imagesCropped: number
   imagesRecovered: number
@@ -55,10 +54,9 @@ export type ExportState = {
   busy: boolean
   progress: Progress | null
   report: ExportReport | null
-  error: string | null
+  problem: ExportProblem | null
   start: (request: ExportRequest) => void
   retry: () => void
-  dismiss: () => void
   cancel: () => void
 }
 
@@ -85,9 +83,8 @@ function imageBytesOf(parts: readonly PdfPart[]): number {
   return parts.reduce((sum, part) => sum + part.stats.bytesAfter + part.stats.bytesUntouched, 0)
 }
 
-function previewReport(): ExportReport | null {
-  return (window as { __PREVIEW_REPORT__?: ExportReport }).__PREVIEW_REPORT__ ?? null
-}
+/** Where the bar stands when Figma has given all pages. The same as FULL_WINDOW in main.ts */
+const MERGE_FROM = 0.9
 
 export function useExport(
   storedFonts: StoredFont[],
@@ -97,9 +94,10 @@ export function useExport(
 ): ExportState {
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<Progress | null>(null)
-  const [report, setReport] = useState<ExportReport | null>(previewReport)
-  const [error, setError] = useState<string | null>(null)
+  const [report, setReport] = useState<ExportReport | null>(null)
+  const [problem, setProblem] = useState<ExportProblem | null>(null)
 
+  const lastRequest = useRef<ExportRequest | null>(null)
   const parts = useRef<PdfPart[]>([])
   const measured = useRef<{ parts: PdfPart[]; merged: MergeOutput | null } | null>(null)
   const directBase = useRef<{ parts: PdfPart[]; merged: MergeOutput } | null>(null)
@@ -137,17 +135,21 @@ export function useExport(
       directBase.current = null
       best.current = null
       forgetOriginals()
-      setError(payload.message)
+      setProblem(payload)
       setBusy(false)
       setProgress(null)
     })
 
-    async function mergeCollected(collected: PdfPart[], fileName: string): Promise<MergeOutput> {
+    async function mergeCollected(
+      collected: PdfPart[],
+      onPage?: (done: number) => void
+    ): Promise<MergeOutput> {
       let cache: FontCache | null = null
 
       return await mergePdfs(collected, {
-        title: pdfTitle(fileName),
+        ...(lastRequest.current?.details ?? { title: '' }),
         createdAt: new Date(),
+        onPage,
         ownImageSizes: ownImageSizes(),
         drawText: wantsText.current
           ? async (document, page, index, tags) => {
@@ -166,10 +168,22 @@ export function useExport(
       })
     }
 
+    /** Putting the pages together takes the last part of the bar */
+    function showMerging(pages: number): (done: number) => void {
+      const show = (done: number): void =>
+        setProgress({
+          label: t('progress.merge'),
+          current: MERGE_FROM + ((1 - MERGE_FROM) * done) / Math.max(1, pages),
+          total: 1
+        })
+      show(0)
+      return show
+    }
+
     async function measure(done: DoneReport, collected: PdfPart[]): Promise<void> {
       const mine = run.current
       try {
-        const merged = await mergeCollected(collected, done.fileName)
+        const merged = await mergeCollected(collected)
         if (mine !== run.current) return
         const imagesValid = processedImagesArePresent(collected, merged.images.count)
         if (imagesValid) {
@@ -225,7 +239,7 @@ export function useExport(
             payload.baselineProfile,
             payload.profile
           )
-          const merged = await mergeCollected(patched.parts, payload.fileName)
+          const merged = await mergeCollected(patched.parts)
           if (mine !== run.current || !active.current) {
             emit<FitDirectResultHandler>('fit:direct:result', {
               reqId: payload.reqId,
@@ -317,39 +331,18 @@ export function useExport(
 
       try {
         if (collected.length === 0) {
-          setError(t('export.nothing'))
-          setReport({
-            fileName: done.fileName,
-            byteLength: 0,
-            pageCount: 0,
-            elapsedMs: Date.now() - startedAt.current,
-            skipped: done.skipped,
-            imagesProcessed: 0,
-            imagesCropped: 0,
-            imagesRecovered: 0,
-            textDrawn: 0,
-            fallbacks: [],
-            imageWarnings: [],
-            textEmbedded: wantsText.current,
-            substitutions: [],
-            fit: done.fit ?? null,
-            outlines: { fonts: 0, vectorBytes: 0 },
-            images: { count: 0, bytes: 0, own: 0 },
-            extractable: []
-          })
+          setProblem({ message: t('export.nothing') })
           return
         }
 
-        const merged = premerged ?? (await mergeCollected(collected, done.fileName))
+        const merged = premerged ?? (await mergeCollected(collected, showMerging(collected.length)))
         if (mine !== run.current) return
 
         if (merged.textFallbacks.length > 0) {
-          setError(
-            t('export.textLost', {
-              count: merged.textFallbacks.length,
-              reason: formatReason(merged.textFallbacks[0].reason)
-            })
-          )
+          setProblem({
+            message: t('export.textLost', { count: merged.textFallbacks.length }),
+            detail: formatReason(merged.textFallbacks[0].reason)
+          })
           return
         }
 
@@ -376,7 +369,6 @@ export function useExport(
           byteLength: bytes.length,
           pageCount: merged.pageCount,
           elapsedMs: Date.now() - startedAt.current,
-          skipped: done.skipped,
           imagesProcessed: stats.imagesProcessed,
           imagesCropped: stats.imagesCropped,
           imagesRecovered: stats.imagesRecovered,
@@ -394,10 +386,13 @@ export function useExport(
           },
           extractable: extractableText(collected)
         })
-        setError(null)
+        setProblem(null)
       } catch (mergeError) {
         if (mine !== run.current) return
-        setError(mergeError instanceof Error ? mergeError.message : String(mergeError))
+        setProblem({
+          message: t('export.failed'),
+          detail: mergeError instanceof Error ? mergeError.message : String(mergeError)
+        })
       } finally {
         if (mine === run.current) {
           active.current = false
@@ -416,8 +411,6 @@ export function useExport(
     }
   }, [])
 
-  const lastRequest = useRef<ExportRequest | null>(null)
-
   const start = useCallback((request: ExportRequest) => {
     const { order } = request
     lastRequest.current = request
@@ -430,7 +423,7 @@ export function useExport(
     forgetOriginals()
     startedAt.current = Date.now()
     setBusy(true)
-    setError(null)
+    setProblem(null)
     setReport(null)
     setProgress({ label: t('progress.prepare'), current: 0, total: Math.max(order.length, 1) })
     emit<ExportHandler>('export', request)
@@ -453,17 +446,12 @@ export function useExport(
     emit<CancelHandler>('cancel')
     setBusy(false)
     setProgress(null)
-    setError(null)
+    setProblem(null)
     setReport(null)
     emit<ToastHandler>('toast', t('export.cancelled'))
   }, [])
 
-  const dismiss = useCallback(() => {
-    setReport(null)
-    setError(null)
-  }, [])
-
-  return { busy, progress, report, error, start, retry, cancel, dismiss }
+  return { busy, progress, report, problem, start, retry, cancel }
 }
 
 function logFit(fit: FitReport | null, actualBytes: number): FitReport | null {

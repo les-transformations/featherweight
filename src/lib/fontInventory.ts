@@ -136,13 +136,42 @@ export function aggregateFontUsage(segments: readonly RawFontSegment[]): FontUsa
       ...(entry.codePoints.size === 0 ? {} : { codePoints: [...entry.codePoints] }),
       ...(entry.sizes.length === 0 ? {} : { size: weightedMedian(entry.sizes) })
     }))
-    .sort(
-      (a, b) =>
-        b.charCount - a.charCount ||
-        a.family.localeCompare(b.family) ||
-        a.weight - b.weight ||
-        a.style.localeCompare(b.style)
+    .sort(byUse)
+}
+
+/** Fonts of several pages as one list */
+export function mergeFontUsage(lists: readonly (readonly FontUsage[])[]): FontUsage[] {
+  const map = new Map<string, FontUsage & { sizes: Array<[number, number]> }>()
+  for (const font of lists.flat()) {
+    const key = fontKey(font)
+    const sizes: Array<[number, number]> =
+      font.size === undefined ? [] : [[font.size, Math.max(1, font.charCount)]]
+    const found = map.get(key)
+    if (found === undefined) {
+      map.set(key, { ...font, sizes })
+      continue
+    }
+    found.nodeIds = [...new Set([...found.nodeIds, ...font.nodeIds])]
+    found.nodeCount = found.nodeIds.length
+    found.charCount += font.charCount
+    found.sizes.push(...sizes)
+    const points = new Set([...(found.codePoints ?? []), ...(font.codePoints ?? [])])
+    if (points.size > 0) found.codePoints = [...points].slice(0, FONT_CODE_POINT_CAP)
+  }
+  return [...map.values()]
+    .map(({ sizes, ...font }) =>
+      sizes.length === 0 ? font : { ...font, size: weightedMedian(sizes) }
     )
+    .sort(byUse)
+}
+
+function byUse(a: FontUsage, b: FontUsage): number {
+  return (
+    b.charCount - a.charCount ||
+    a.family.localeCompare(b.family) ||
+    a.weight - b.weight ||
+    a.style.localeCompare(b.style)
+  )
 }
 
 export function suggestFileName(ref: FontRef): string {

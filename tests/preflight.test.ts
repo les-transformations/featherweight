@@ -115,8 +115,8 @@ describe('uniformSize', () => {
     height,
     x: 0,
     y: 0,
-    imageCount: 0,
-    textCount: 0
+    canvas: 0,
+    version: 1
   })
 
   it('the size when all are equal', () => {

@@ -1,9 +1,9 @@
 import { t } from '../src/lib/i18n'
+import { DEFAULT_AUTHOR } from '../src/lib/pdfDetails'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 
 import {
-  AUTHOR,
   CREATOR,
   LANGUAGE,
   measureImages,
@@ -74,11 +74,34 @@ describe('mergePdfs', () => {
     const out = await PDFDocument.load(merged, { updateMetadata: false })
 
     expect(out.getTitle()).toBe('\uc774\ub825\uc11c')
-    expect(out.getAuthor()).toBe(AUTHOR)
+    expect(out.getAuthor()).toBe(DEFAULT_AUTHOR)
     expect(out.getCreator()).toBe(CREATOR)
     expect(out.getProducer()).toBe(PRODUCER)
     expect(String(out.catalog.get(PDFName.of('Lang')))).toBe(`(${LANGUAGE})`)
     expect(out.getCreationDate()?.getTime()).toBe(CREATED_AT.getTime())
+  })
+
+  it('uses the details the user typed', async () => {
+    const seen: number[] = []
+    const merged = await mergeBytes(
+      [
+        { index: 0, bytes: await onePage(595, 842, 'A') },
+        { index: 1, bytes: await onePage(595, 842, 'B') }
+      ],
+      {
+        title: 'Handbook',
+        author: 'Someone Else',
+        subject: 'For new learners',
+        keywords: 'teacher training, PgCTL',
+        createdAt: CREATED_AT,
+        onPage: (done) => seen.push(done)
+      }
+    )
+    const out = await PDFDocument.load(merged, { updateMetadata: false })
+    expect(out.getAuthor()).toBe('Someone Else')
+    expect(out.getSubject()).toBe('For new learners')
+    expect(out.getKeywords()).toBe('teacher training, PgCTL')
+    expect(seen).toEqual([0, 1])
   })
 
   it('takes every page of a multi-page part', async () => {

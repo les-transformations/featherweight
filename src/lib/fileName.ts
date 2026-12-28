@@ -22,29 +22,11 @@ export function sanitizeFileName(name: string, fallback = 'Featherweight'): stri
   return RESERVED_NAMES.test(cleaned) ? `${cleaned}_` : cleaned
 }
 
-export function pdfFileName(documentName: string): string {
-  return `${sanitizeFileName(documentName)}.pdf`
+export function pdfFileName(name: string): string {
+  return `${sanitizeFileName(name.replace(/\.pdf$/i, ''))}.pdf`
 }
 
-export function suggestFileName(
-  frameNames: readonly string[],
-  documentName: string,
-  now: Date
-): string {
-  const base = frameNames.length === 1 ? frameNames[0] : documentName
-  return `${sanitizeFileName(base)}_${timeStamp(now)}`
-}
-
-/** The PDF's title: the file name without its extension and the timestamp suggestFileName adds */
-export function pdfTitle(fileName: string): string {
-  const name = fileName.replace(/\.pdf$/i, '')
-  return name.replace(/_\d{14}$/, '') || name
-}
-
-export function timeStamp(now: Date): string {
-  const pad = (value: number): string => String(value).padStart(2, '0')
-  return (
-    `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
-    `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  )
+/** What a PDF is called unless the user names it: one page goes by its own name, more by the document's */
+export function suggestName(pageNames: readonly string[], documentName: string): string {
+  return sanitizeFileName(pageNames.length === 1 ? pageNames[0] : documentName)
 }

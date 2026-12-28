@@ -19,5 +19,3 @@ export function visibleFraction(node: Rect, clip: Rect | null): number {
   if (seen === null) return 0
   return Math.min(1, (seen.width * seen.height) / area)
 }
-
-export const OVERFLOW_NOTICE = 0.9

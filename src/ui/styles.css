@@ -1,8 +1,5 @@
 :root {
-  --font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'Apple SD Gothic Neo',
-    'Malgun Gothic', sans-serif;
-  --line-height-16: 19px;
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 
 :root {
@@ -34,2092 +31,1260 @@
   --figma-color-text-success: #79d297 !important;
 }
 
-.ellipsis {
-  display: flow-root;
+[hidden] {
+  display: none !important;
+}
+
+p,
+h1,
+h2 {
+  margin: 0;
+}
+
+h1 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+h2,
+.strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.medium {
+  font-weight: 500;
+}
+
+.soft {
+  color: var(--figma-color-text-secondary);
+}
+
+.warn {
+  color: var(--figma-color-text-warning);
+}
+
+.good {
+  color: var(--figma-color-text-success);
+}
+
+.grow {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
-.ellipsis > * {
-  display: block;
+.end {
+  text-align: right;
+}
+
+/* One line that ends in … when it does not fit */
+.cut {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-top: -9px;
 }
 
-.ellipsis > *::before {
-  display: none;
+.note {
+  color: var(--figma-color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
-button:not([disabled]),
-select:not([disabled]) {
-  cursor: pointer;
+.note.warn {
+  color: var(--figma-color-text-warning);
+}
+
+button {
+  color: inherit;
+  text-align: inherit;
 }
 
 button,
-select,
-input,
-label {
-  pointer-events: auto;
-}
-
-button:not([disabled]) *,
-.frameMain * {
-  cursor: inherit;
-}
-
-.rowBetween {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.rowEnd {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.clickable {
+button * {
   cursor: pointer;
-  border-radius: 3px;
 }
 
-.clickable:hover {
-  background: var(--figma-color-bg-hover);
+button:disabled,
+button:disabled * {
+  cursor: default;
 }
 
-.appRoot {
+button:focus-visible,
+input[type='range']:focus-visible {
+  outline: 2px solid var(--figma-color-border-brand-strong);
+  outline-offset: 1px;
+}
+
+svg {
+  flex: none;
+}
+
+.app {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
 }
 
-.appHeader {
-  flex: 0 0 auto;
+.crashed {
+  padding: 24px 16px;
+}
+
+.step {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--figma-color-border);
-}
-
-.headerBack {
-  margin-left: -8px;
-}
-
-.headerTitle {
   flex: 1 1 auto;
-  min-width: 0;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.headerTitle * {
-  font-weight: 600;
-}
-
-.headerAction {
-  flex: 0 0 auto;
-  padding: 3px 4px;
-  margin-right: -4px;
-  border-radius: 3px;
-  cursor: pointer;
-  white-space: nowrap;
-  color: var(--figma-color-text-brand, #007be5);
-}
-
-.headerAction:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.headerAction * {
-  color: inherit;
-}
-
-.headerActionDisabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.tabBar {
-  flex: 0 0 auto;
-  display: flex;
-  padding: 0 4px;
-  border-bottom: 1px solid var(--figma-color-border);
-}
-
-.tabItem {
-  flex: 1 1 0;
-  min-width: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  padding: 7px 12px;
-  cursor: pointer;
-  color: var(--figma-color-text-secondary);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-
-.tabItem:hover:not(:disabled) {
-  color: var(--figma-color-text);
-}
-
-.tabItem:disabled {
-  color: var(--figma-color-text-disabled, #b3b3b3);
-  cursor: default;
-}
-
-.tabItemOn {
-  color: var(--figma-color-text);
-  font-weight: 600;
-  border-bottom-color: var(--figma-color-text);
-}
-
-.tabItemWarn:not(:disabled),
-.tabItemWarn:hover:not(:disabled) {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.tabLabel {
-  position: relative;
-}
-
-.tabDot {
-  position: absolute;
-  top: -3px;
-  right: -8px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--figma-color-text-warning, #b86200);
-}
-
-.appFooter {
-  flex: 0 0 auto;
-  padding: 0 16px;
-}
-
-.appScroll {
+.scroll {
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 6px 16px 14px;
 }
 
-.presetGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.presetTile {
-  aspect-ratio: 1;
+.body {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 6px 4px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 8px;
-  background: var(--figma-color-bg);
-  color: var(--figma-color-text);
-  font: 11px/16px var(--font-family);
-  cursor: pointer;
-  margin: 0;
-  outline: 0;
+  gap: 20px;
+  padding: 16px;
 }
 
-.presetTile svg {
-  color: var(--figma-color-icon-secondary);
-  margin-bottom: 2px;
-}
-
-.presetTile:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.presetTile:focus-visible {
-  box-shadow: 0 0 0 2px var(--figma-color-border-brand-strong, var(--figma-color-bg-brand));
-}
-
-.presetTile:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.presetTileOn {
-  border-color: var(--figma-color-border-brand, var(--figma-color-text-brand, #007be5));
-  box-shadow: inset 0 0 0 1px
-    var(--figma-color-border-brand, var(--figma-color-text-brand, #007be5));
-  background: var(--figma-color-bg-brand-tertiary, #e5f4ff);
-}
-
-.presetTileOn svg,
-.presetTileOn .presetTileName {
-  color: var(--figma-color-text-brand, #007be5);
-}
-
-.presetTileName {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.presetTileTag {
-  font-size: 10px;
-  line-height: 13px;
-  color: var(--figma-color-text-secondary);
-  white-space: nowrap;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  margin-top: 8px;
-}
-
-.fitField {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.stepper {
-  display: inline-flex;
-  align-items: stretch;
-  height: 24px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--figma-color-bg);
-}
-
-.stepBtn {
-  width: 22px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: var(--figma-color-bg-secondary);
-  color: var(--figma-color-text);
-  font: 14px/22px var(--font-family);
-  cursor: pointer;
-}
-
-.stepBtn:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.stepBtn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.stepInput {
-  width: 44px;
-  border: 0;
-  padding: 0;
-  text-align: center;
-  background: var(--figma-color-bg);
-  color: var(--figma-color-text);
-  font: 11px/22px var(--font-family);
-  font-variant-numeric: tabular-nums;
-  outline: 0;
-}
-
-.stepInput:disabled {
-  color: var(--figma-color-text-disabled);
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 8px 0 7px;
-  border-radius: 11px;
-  border: 1px solid var(--figma-color-border);
-  background: var(--figma-color-bg);
-  color: var(--figma-color-text);
-  font: 11px/20px var(--font-family);
-  font-variant-numeric: tabular-nums;
-  cursor: default;
-}
-
-.chip svg {
-  color: var(--figma-color-text-secondary);
+.body > * {
   flex: none;
 }
 
-.chipAuto {
-  color: var(--figma-color-text-secondary);
-}
+/* Steps at the top */
 
-.chipLink {
-  cursor: pointer;
-  border-color: var(--figma-color-border-brand, var(--figma-color-text-brand, #007be5));
-  color: var(--figma-color-text-brand, #007be5);
-}
-
-.chipLink svg {
-  color: inherit;
-}
-
-.chipLink:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.chipDisabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.checklist {
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.checkRow {
+.steps {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 8px 10px 12px;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--figma-color-border);
 }
 
-.checkRow + .checkRow {
-  border-top: 1px solid var(--figma-color-border);
+.steps-step {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px 4px 4px 9px;
+  color: var(--figma-color-text-secondary);
+  font-weight: 500;
 }
 
-.checkWarn {
-  background: var(--figma-color-bg-warning-tertiary, #fff1c2);
+.steps-step:not(:disabled):hover {
+  color: var(--figma-color-text);
 }
 
-.checkLink {
-  cursor: pointer;
-}
-
-.checkLink:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.checkWarn.checkLink:hover {
-  background: var(
-    --figma-color-bg-warning-secondary,
-    var(--figma-color-bg-warning-tertiary, #fff1c2)
-  );
-  filter: brightness(0.97);
-}
-
-.checkIcon {
-  flex: 0 0 16px;
+.steps-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
   height: 18px;
-  display: flex;
-  align-items: center;
-  color: var(--figma-color-icon-success, #14ae5c);
-}
-
-.checkWarn .checkIcon {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.checkIcon svg {
-  display: block;
-  fill: currentColor;
-}
-
-.checkBody {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.checkHead * {
+  border: 1px solid var(--figma-color-border-strong);
+  border-radius: 9px;
   font-weight: 600;
 }
 
-.checkWarn .checkHead * {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.checkAction {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  height: 18px;
-  padding-left: 4px;
-  white-space: nowrap;
-  color: var(--figma-color-text-secondary);
-}
-
-.checkLink:hover .checkAction {
-  color: var(--figma-color-text-brand, #007be5);
-}
-
-.checkAction * {
-  color: inherit;
-}
-
-.checkAction svg {
-  fill: currentColor;
-  margin-right: -2px;
-}
-
-.emptyCard {
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-  padding: 14px 12px;
-}
-
-.footerRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.footerGear {
-  flex: 0 0 auto;
-  margin-left: -8px;
-}
-
-.footerGear svg {
-  color: var(--figma-color-icon-secondary);
-}
-
-.footerMain {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.sizeDiagram {
-  padding: 8px 12px 10px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-}
-
-.aboutLine {
-  margin-top: 24px;
-  text-align: center;
-}
-
-.frameRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 10px;
-  margin-top: 6px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 8px;
-  position: relative;
-  transition: transform 0.12s ease;
-}
-
-.frameRow:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.frameRowDragging {
-  transition: none;
-  z-index: 2;
-  background: var(--figma-color-bg-hover);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-}
-
-.frameIndex {
-  flex: 0 0 14px;
-  text-align: right;
-}
-
-.frameGrip:not([disabled]) {
-  cursor: grab;
-}
-
-.frameGrip {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 24px;
-  margin: 0 0 0 -4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--figma-color-icon-secondary);
-  cursor: grab;
-}
-
-.frameGrip:disabled {
-  color: var(--figma-color-text-disabled, #b3b3b3);
-  cursor: default;
-}
-
-.frameThumb,
-.frameThumbEmpty {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  object-fit: contain;
-  background: var(--figma-color-bg-secondary);
-  border-radius: 2px;
-}
-
-.frameMeta {
-  flex: 1 1 auto;
-  min-width: 0;
-  line-height: 1.5;
-}
-
-.frameMetaLine {
-  margin-top: 4px;
-}
-
-.frameActions {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-}
-
-.frameMain {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-.frameRowDragging .frameMain {
-  cursor: grabbing;
-}
-
-.emptyState {
-  padding: 28px 0;
-  text-align: center;
-}
-
-.excludedRow {
-  padding: 2px 0;
-}
-
-.fontRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-}
-
-.fontRow + .fontRow {
-  border-top: 1px solid var(--figma-color-border);
-}
-
-.fontRowMain {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.fontRowActions {
-  flex: 0 0 52px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-}
-
-.field + .field {
-  margin-top: 10px;
-}
-
-.fieldLabel {
-  margin-bottom: 5px;
-}
-
-.labelGlyph {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.choiceRow {
-  display: grid;
-  gap: 6px;
-}
-
-.choiceRowCompact {
-  display: inline-flex;
-}
-
-.choiceBtn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  min-height: 30px;
-  margin: 0;
-  padding: 5px 6px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-  background: var(--figma-color-bg);
+.steps-now {
   color: var(--figma-color-text);
-  font: 11px/16px var(--font-family);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  outline: 0;
-  white-space: nowrap;
-}
-
-.choiceRowCompact .choiceBtn {
-  padding: 0 10px;
-  min-height: 28px;
-}
-
-.choiceBtn:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.choiceBtn:focus-visible {
-  box-shadow: 0 0 0 2px var(--figma-color-border-brand-strong, var(--figma-color-bg-brand));
-}
-
-.choiceBtn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.choiceBtnOn {
-  border-color: var(--figma-color-border-brand, var(--figma-color-text-brand, #007be5));
-  box-shadow: inset 0 0 0 1px
-    var(--figma-color-border-brand, var(--figma-color-text-brand, #007be5));
-  background: var(--figma-color-bg-brand-tertiary, #e5f4ff);
-  color: var(--figma-color-text-brand, #007be5);
-}
-
-.choiceLabel {
   font-weight: 600;
 }
 
-.choiceTag {
-  font-size: 10px;
-  line-height: 12px;
-  color: var(--figma-color-text-secondary);
-}
-
-.choiceBtnOn .choiceTag {
-  color: inherit;
-  opacity: 0.8;
-}
-
-.sliderRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sliderTrack {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.sliderValue {
-  flex: 0 0 34px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.section {
-  padding-top: 10px;
-}
-
-.section + .section {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--figma-color-border);
-}
-
-.sectionTitle {
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.sectionSays {
-  margin-top: 8px;
-}
-
-.sortBar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.sortLabel {
-  flex: 0 0 auto;
-}
-
-.sortSelect {
-  flex: 0 0 auto;
-  height: 26px;
-  padding: 0 6px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 5px;
-  background: var(--figma-color-bg);
-  color: var(--figma-color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.sortSelect:disabled {
-  color: var(--figma-color-text-disabled, #b3b3b3);
-  cursor: default;
-}
-
-.sortManual {
-  flex: 0 0 auto;
-  padding: 3px 8px;
-  border-radius: 10px;
-  background: var(--figma-color-bg-secondary);
-  font-weight: 600;
-}
-
-.sortFlip {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 5px;
-  background: var(--figma-color-bg);
-  color: var(--figma-color-icon);
-  cursor: pointer;
-  transform: rotate(90deg);
-}
-
-.sortFlipOn {
-  border-color: var(--figma-color-border-brand, var(--figma-color-text-brand));
-  color: var(--figma-color-text-brand, #007be5);
-  transform: rotate(270deg);
-}
-
-.sortFlip:disabled {
-  color: var(--figma-color-text-disabled, #b3b3b3);
-  cursor: default;
-}
-
-.sortPush {
-  flex: 1 1 auto;
-}
-
-.excludedHead {
-  margin-top: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--figma-color-border);
-}
-
-.fileCard {
-  margin-top: 10px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.fileCardTop {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 12px;
-}
-
-.fileCardIcon {
-  display: flex;
-  flex: 0 0 auto;
-  color: var(--figma-color-icon-success, #14ae5c);
-}
-
-.fileCardIconWarn {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.fileCardBody {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.fileCardName * {
-  font-weight: 600;
-}
-
-.fileCardMeta {
-  margin-top: 4px;
-}
-
-.fileCardFit {
-  padding: 9px 12px 10px;
-  border-top: 1px solid var(--figma-color-border);
-  background: var(--figma-color-bg-secondary);
-  color: var(--figma-color-text-success, #009951);
-}
-
-.fileCardFitWarn {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.fileCardFit * {
-  color: inherit;
-}
-
-.fitLine {
-  font-size: 11px;
-  line-height: 1.6;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-.fitLineSub {
-  margin-top: 4px;
-  opacity: 0.8;
-}
-
-.fold {
-  margin-top: 6px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.foldHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin: 0;
-  padding: 9px 12px;
-  border: 0;
-  background: var(--figma-color-bg-secondary);
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.foldHead:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.foldCaret {
-  display: flex;
-  flex: 0 0 auto;
-  color: var(--figma-color-icon-secondary);
-  margin-left: -4px;
-}
-
-.foldTitle {
-  flex: 0 0 auto;
-}
-
-.foldTitle * {
-  font-weight: 600;
-}
-
-.foldSummary {
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.foldSummary * {
-  text-align: inherit;
-}
-
-.foldWarn {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.foldWarn * {
-  color: inherit;
-}
-
-.foldBody {
-  padding: 8px 12px 10px 30px;
-  border-top: 1px solid var(--figma-color-border);
-}
-
-.fileThumb {
-  flex: 0 0 auto;
-  width: 48px;
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-  background: var(--figma-color-bg);
-}
-
-.fileThumbImg {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.outcome + .outcome {
-  margin-top: 10px;
-}
-
-.outcomeHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.outcomeIcon {
-  display: flex;
-  flex: 0 0 auto;
-}
-
-.outcomeOk {
-  color: var(--figma-color-icon-success, #14ae5c);
-}
-
-.outcomeWarn {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.outcomeCost {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-.outcomeChildren {
-  margin-top: 4px;
-  padding-left: 24px;
-}
-
-.foldBody .outcome:first-child {
-  margin-top: 2px;
-}
-
-.outcomeNote {
-  padding: 3px 0;
-  line-height: 1.55;
-}
-
-.reasonRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin: 0;
-  padding: 6px 6px 6px 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.reasonRow + .reasonRow {
-  border-top: 1px solid var(--figma-color-border);
-  border-radius: 0;
-}
-
-.reasonRow:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.reasonWhy {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.reasonCount {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.reasonGo {
-  flex: 0 0 auto;
-  display: flex;
-  color: var(--figma-color-icon-secondary);
-}
-
-.resultLine {
-  margin-top: 8px;
-  line-height: 1.55;
-}
-
-.resultWarn {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.resultWarn * {
-  color: inherit;
-}
-
-.resultPreview {
-  margin-top: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 8px;
-  background: var(--figma-color-bg-secondary);
-  line-height: 1.75;
-}
-
-.resultPreviewMore {
-  margin-top: 2px;
-  opacity: 0.6;
-}
-
-.previewHead {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.previewHead .previewCount {
-  flex: 1 1 auto;
-  min-width: 0;
-  line-height: 1.55;
-}
-
-.previewHead button {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.previewBody {
-  margin-top: 10px;
-  padding: 12px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 8px;
-  background: var(--figma-color-bg-secondary);
-  line-height: 1.8;
-  user-select: text;
-}
-
-.previewBody * {
-  user-select: text;
-}
-
-.previewLine + .previewLine {
-  margin-top: 2px;
-}
-
-.styleCard {
-  margin-top: 8px;
-  padding: 10px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-}
-
-.styleCardWarn {
-  border-color: var(--figma-color-icon-warning, #ffcd29);
-  background: var(--figma-color-bg-warning-tertiary, #fff1c2);
-}
-
-.styleCardWarn .styleLine * {
-  color: var(--figma-color-text-warning, #b86200);
-  opacity: 0.9;
-}
-
-.styleHead {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.styleName {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.styleName * {
-  font-weight: 600;
-}
-
-.styleStatus {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  color: var(--figma-color-text-secondary);
-}
-
-.styleStatus * {
-  color: inherit;
-}
-
-.styleStatusWarn {
-  color: var(--figma-color-text-warning, #b86200);
-  font-weight: 600;
-}
-
-.styleLine {
-  margin-top: 3px;
-}
-
-.styleActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 9px;
-}
-
-.hiddenFile {
-  display: none;
-}
-
-.fontBanner {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin-top: 10px;
-  padding: 9px 10px;
-  border-radius: 6px;
-  background: var(--figma-color-bg-warning-tertiary, #fff1c2);
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.fontBanner * {
-  color: inherit;
-}
-
-.fontBannerIcon {
-  display: flex;
-  flex: 0 0 auto;
-  margin-top: 1px;
-}
-
-.fontBannerBody {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.fontBannerHead * {
-  font-weight: 600;
-}
-
-.fontBannerDetail {
-  margin-top: 2px;
-  opacity: 0.85;
-}
-
-.scanRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.scanHelp {
-  margin-top: 6px;
-}
-
-.storageSummary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.storageSummary .linkButton {
-  margin-left: auto;
-}
-
-.storageNames {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.storageUnused {
-  margin-top: 3px;
-}
-
-.storageList {
-  margin-top: 14px;
-}
-
-.storageListTitle {
-  margin-bottom: 4px;
-}
-
-.storageRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 0;
-}
-
-.storageRow + .storageRow {
-  border-top: 1px solid var(--figma-color-border);
-}
-
-.storageRowBody {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.storageRowMeta {
-  margin-top: 2px;
-}
-
-.storageRowUse {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.storageAsk {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 10px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-}
-
-.storageAskText {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.storageAskButtons {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 6px;
-}
-
-.linkButton.danger {
-  color: var(--figma-color-text-danger, #d8000c);
-}
-
-.famRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin: 6px 0 0;
-  padding: 9px 10px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 8px;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.famRow:hover {
-  background: var(--figma-color-bg-hover);
-}
-
-.famRowWarn {
-  border-color: var(--figma-color-icon-warning, #ffcd29);
-}
-
-.famBody {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.famHead {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.famName {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.famName * {
-  font-weight: 600;
-}
-
-.famMeta {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  color: var(--figma-color-text-secondary);
-}
-
-.famMetaWarn {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.famMeta * {
-  color: inherit;
-}
-
-.famBadges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-top: 6px;
-}
-
-.famBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 10px;
-  line-height: 15px;
-  white-space: nowrap;
-  background: var(--figma-color-bg-secondary);
-  color: var(--figma-color-text-secondary);
-}
-
-.famBadgeWarn {
-  background: var(--figma-color-bg-warning-tertiary, #fff1c2);
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.famBadgeWarn svg {
-  width: 12px;
-  height: 12px;
-}
-
-.famBadgeRest {
-  padding: 2px 2px;
-  white-space: nowrap;
-}
-
-.famChevron {
-  flex: 0 0 auto;
-  display: flex;
-  color: var(--figma-color-icon-secondary);
-}
-
-.valueRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  min-height: 34px;
-  margin-top: 8px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  background: var(--figma-color-bg-secondary);
-}
-
-.valueItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-.valueItem svg {
-  color: var(--figma-color-icon-secondary);
-}
-
-.valueKey {
-  color: var(--figma-color-text-secondary);
-}
-
-.valuePush {
-  flex: 1 1 auto;
-}
-
-.statusCard {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  width: 100%;
-  margin: 6px 0 0;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--figma-color-bg-warning-tertiary, #fff1c2);
-  color: var(--figma-color-text-warning, #b86200);
-  font: inherit;
-  text-align: left;
-}
-
-button.statusCard {
-  cursor: pointer;
-}
-
-button.statusCard:hover {
-  background: var(--figma-color-bg-warning-secondary, #ffe8a3);
-}
-
-.statusCard * {
-  color: inherit;
-}
-
-.statusCardIcon {
-  display: flex;
-  flex: 0 0 auto;
-  margin-top: 1px;
-}
-
-.statusCardBody {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.statusCardHead {
-  font-weight: 600;
-  line-height: var(--line-height-16);
-}
-
-.statusCardDetail {
-  margin-top: 2px;
-  opacity: 0.85;
-}
-
-.statusCardGo {
-  display: flex;
-  flex: 0 0 auto;
-  align-self: center;
-  color: var(--figma-color-icon-secondary);
-}
-
-.statusCard:hover .statusCardGo {
-  color: var(--figma-color-icon);
-}
-
-.statusFine {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 8px;
-  color: var(--figma-color-text-secondary);
-}
-
-.statusFineIcon {
-  display: flex;
-  flex: 0 0 auto;
-  color: var(--figma-color-icon-success, #14ae5c);
-}
-
-.pageStrip {
-  margin-top: 16px;
-}
-
-.pageStripHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pageStripHead .linkButton {
-  margin-left: auto;
-}
-
-.pageStripRow {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.pageCell {
-  flex: 0 0 auto;
-}
-
-.pageThumb {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  aspect-ratio: 1;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 3px;
-  background: var(--figma-color-bg-secondary);
-  overflow: hidden;
-}
-
-.pageThumbImg {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-.pageNo {
-  margin-top: 3px;
-  text-align: center;
-}
-
-.pageMore {
-  align-self: center;
-  white-space: nowrap;
-}
-
-.fitRow {
-  display: flex;
-  margin-top: 10px;
-}
-
-.presetRow {
-  display: flex;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.presetChip {
-  flex: 1 1 0;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-width: 0;
-  height: 28px;
-  margin: 0;
-  padding: 0 8px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-  background: var(--figma-color-bg);
-  color: var(--figma-color-text);
-  font: 11px/16px var(--font-family);
-  outline: 0;
-}
-
-.presetChip svg {
-  flex: 0 0 auto;
-  color: var(--figma-color-icon-secondary);
-}
-
-.presetChipName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.presetChip:not([disabled]):hover {
-  border-color: var(--figma-color-border-strong);
-}
-
-.presetChipOn {
-  border-color: var(--figma-color-border-brand, var(--figma-color-text-brand, #007be5));
-  box-shadow: inset 0 0 0 1px
-    var(--figma-color-border-brand, var(--figma-color-text-brand, #007be5));
-  background: var(--figma-color-bg-brand-tertiary, #e5f4ff);
-}
-
-.presetChipOn svg,
-.presetChipOn .presetChipName {
-  color: var(--figma-color-text-brand, #007be5);
-}
-
-.presetChipState {
-  flex: 0 1 auto;
-  cursor: default;
-}
-
-.stateName {
-  font-weight: 600;
-}
-
-.says,
-.scanHelp,
-.chartLegend p,
-.statusCardDetail,
-.outcomeNote,
-.styleLine {
-  line-height: 1.72;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-.says {
-  margin-top: 18px;
-}
-
-.says + .says {
-  margin-top: 24px;
-}
-
-.imageList {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(4, minmax(max-content, 1fr));
-  align-items: stretch;
-  column-gap: 0;
-  row-gap: 0;
-  margin-top: 6px;
-}
-
-.imageRow {
-  display: contents;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.imageRow > * {
-  padding: 5px;
-}
-
-.imageRow:hover > * {
-  background: var(--figma-color-bg-hover);
-}
-
-.imageRow:hover > *:first-child {
-  border-radius: 4px 0 0 4px;
-}
-
-.imageRow:hover > *:last-child {
-  border-radius: 0 4px 4px 0;
-}
-
-.imageHead {
-  display: contents;
-}
-
-.imageHead > * {
-  padding: 0 5px 3px;
-}
-
-.imageName {
-  min-width: 0;
-  padding-left: 6px;
-}
-
-.imageCut {
-  padding-right: 6px;
-}
-
-.imageUsed,
-.imageFrom,
-.imageTo,
-.imageCut {
-  white-space: nowrap;
-}
-
-.imageWhole * {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.imageKept * {
-  color: var(--figma-color-text-secondary);
-}
-
-.boundRow {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 58px;
-  align-items: center;
-  column-gap: 10px;
-  margin-top: 8px;
-  padding-bottom: 14px;
-}
-
-.repsBox + .boundRow {
-  margin-top: 16px;
-}
-
-.boundTrack {
-  position: relative;
-  min-width: 0;
-}
-
-.boundScale {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  display: flex;
-  justify-content: space-between;
-  margin-top: 3px;
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: var(--figma-color-text-secondary);
-}
-
-.boundTrack > label,
-.sliderTrack > label {
-  height: 12px;
-}
-
-.boundTrack input[type='range'],
-.sliderTrack input[type='range'] {
-  height: 4px;
-  padding: 4px 0;
-  border-radius: 2px;
-  background-clip: content-box !important;
-  box-sizing: content-box;
-}
-
-.boundTrack > label > div,
-.sliderTrack > label > div {
-  top: 4px;
-  bottom: 4px;
-  height: 4px;
-  border-radius: 2px;
-}
-
-.boundTrack input[type='range']::-webkit-slider-thumb,
-.sliderTrack input[type='range']::-webkit-slider-thumb {
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
-  border-width: 3px;
-  border-radius: 6px;
-}
-
-.boundTrack input[type='range']:disabled,
-.sliderTrack input[type='range']:disabled {
-  --create-figma-plugin-range-slider-progress-track-color: var(--figma-color-text-disabled);
-}
-
-.boundTrack input[type='range']:disabled::-webkit-slider-thumb,
-.sliderTrack input[type='range']:disabled::-webkit-slider-thumb {
-  border: 3px solid var(--figma-color-bg-secondary);
-  background-color: var(--figma-color-text-disabled);
-}
-
-.boundValue {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.repsBox {
-  margin-top: 14px;
-  padding: 12px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 8px;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 12px 12px;
-  background-position: center;
-}
-
-.repsWait {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  color: var(--figma-color-text-secondary);
-}
-
-.reps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
-}
-
-.repStage + * {
-  margin-top: 8px;
-}
-
-.rep {
-  display: block;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.repStage {
-  display: block;
-  position: relative;
-}
-
-.repBox {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  border-radius: 2px;
-  transition:
-    width 0.16s ease,
-    height 0.16s ease;
-}
-
-.repNow {
-  border: 1px dashed var(--figma-color-border-strong);
-  background: var(--figma-color-bg-secondary);
-}
-
-.repNext {
+.steps-now .steps-badge {
+  border-color: transparent;
   background: var(--figma-color-bg-brand);
 }
 
-.repKept {
-  background: repeating-linear-gradient(
-    45deg,
-    var(--figma-color-icon-secondary) 0 1px,
-    transparent 1px 5px
-  );
-}
-
-.repName,
-.repNum {
-  display: block;
-  font-size: 10px;
-  line-height: 14px;
-}
-
-.repName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--figma-color-text-secondary);
-}
-
-.repNum {
-  margin-top: 1px;
-  font-variant-numeric: tabular-nums;
+.steps-past .steps-badge {
+  border-color: transparent;
+  background: var(--figma-color-bg-brand-tertiary);
   color: var(--figma-color-text-brand);
 }
 
-.repNumKept {
-  color: var(--figma-color-text-secondary);
+.steps-line {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--figma-color-border-strong);
 }
 
-.rep:hover .repName {
-  color: var(--figma-color-text-brand);
+.steps-line.steps-past {
+  background: var(--figma-color-text-brand);
 }
 
-.chartLegend {
-  display: grid;
-  row-gap: 12px;
-  margin-top: 12px;
-}
+/* Bar at the bottom */
 
-.chartLegend p {
-  margin: 0;
-  line-height: 1.6;
-}
-
-.chartLegend .chartWarn,
-.chartLegend .chartWarn * {
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.linkLine {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.linkLine .linkWord {
-  color: var(--figma-color-text-brand, #0d99ff);
-  white-space: nowrap;
-}
-
-.linkLine:hover .linkWord {
-  text-decoration: underline;
-}
-
-.dangerBox {
-  border: 1px solid var(--figma-color-border);
-  border-radius: 6px;
-  padding: 10px;
-}
-
-.dangerBoxOn {
-  border-color: var(--figma-color-icon-warning, #ffcd29);
-  background: var(--figma-color-bg-warning-tertiary, #fff1c2);
-}
-
-.dangerEffect {
-  margin-top: 9px;
-  padding-top: 9px;
-  border-top: 1px solid var(--figma-color-icon-warning, #ffcd29);
-  color: var(--figma-color-text-warning, #b86200);
-}
-
-.dangerEffect * {
-  color: inherit;
-}
-
-.optionsTail {
+.footer {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  margin-top: 24px;
-  padding-top: 14px;
+  padding: 12px 16px;
   border-top: 1px solid var(--figma-color-border);
 }
 
-.optionsVersion {
-  margin-left: auto;
-}
+/* Buttons */
 
-.reportLine {
-  font-variant-numeric: tabular-nums;
-}
-
-.reportCard {
-  background: var(--figma-color-bg-secondary);
+.button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
   border-radius: 6px;
-  padding: 10px 12px;
+  font-weight: 500;
 }
 
-.reasonList {
-  max-height: 132px;
-  overflow-y: auto;
+.button-wide {
+  flex: 1 1 0;
 }
 
-.reasonListTall {
-  max-height: none;
+.button-primary {
+  background: var(--figma-color-bg-brand);
 }
 
-.reasonItem {
-  line-height: 18px;
-  padding: 2px 4px 2px 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.button-primary:not(:disabled):hover {
+  filter: brightness(1.1);
 }
 
-.reportWarn {
-  color: var(--figma-color-text-warning, #b86200);
+.button-primary:disabled {
+  background: var(--figma-color-bg-disabled);
 }
 
-.reportWarn * {
-  color: inherit;
+.button-secondary {
+  border: 1px solid var(--figma-color-border-strong);
 }
 
-.progressBar {
-  height: 4px;
+.button-secondary:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.button-secondary:disabled {
+  border-color: var(--figma-color-border);
+}
+
+.button-quiet {
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+
+.button-quiet:not(:disabled):hover {
+  background: var(--figma-color-bg-hover);
+}
+
+.button-danger {
+  color: var(--figma-color-text-danger);
+}
+
+.button:disabled {
+  color: var(--figma-color-text-disabled);
+}
+
+.link {
+  color: var(--figma-color-text-brand);
+  font-weight: 500;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link-danger {
+  color: var(--figma-color-text-danger);
+}
+
+.icon-button {
+  display: flex;
+  flex: none;
+  border-radius: 4px;
+  color: var(--figma-color-icon);
+}
+
+.icon-button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--figma-color-text);
+}
+
+/* Ticks */
+
+.checkbox {
+  display: flex;
+  border-radius: 4px;
+}
+
+.box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--figma-color-border-strong);
+  border-radius: 4px;
+  background: var(--figma-color-bg-secondary);
+}
+
+.box-on {
+  border-color: transparent;
+  background: var(--figma-color-bg-brand);
+}
+
+.box svg {
+  margin: -1px;
+}
+
+.box-dash {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--figma-color-text);
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  border-radius: 4px;
+}
+
+.option:disabled {
+  opacity: 0.45;
+}
+
+.option-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.option-text > :first-child {
+  font-weight: 500;
+}
+
+.option-help {
+  color: var(--figma-color-text-secondary);
+}
+
+/* Sliders */
+
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slider-off {
+  opacity: 0.45;
+}
+
+.slider-top {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.slider input {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(
+      to right,
+      var(--figma-color-bg-brand) var(--filled),
+      var(--figma-color-border-strong) var(--filled)
+    )
+    center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+
+.slider input:disabled {
+  cursor: default;
+}
+
+.slider input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: #ffffff;
+  -webkit-appearance: none;
+}
+
+/* Text fields */
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.field-label {
+  flex: 0 0 72px;
+  color: var(--figma-color-text-secondary);
+}
+
+.field-box {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--figma-color-border);
+  border-radius: 5px;
+  background: var(--figma-color-bg-secondary);
+}
+
+.field-box:focus-within {
+  border-color: var(--figma-color-border-brand-strong);
+}
+
+.field-box input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  color: var(--figma-color-text);
+  cursor: text;
+}
+
+.field-box input::placeholder {
+  color: var(--figma-color-icon-secondary);
+}
+
+.field-ending {
+  color: var(--figma-color-text-secondary);
+}
+
+/* Step 1: the list of pages */
+
+.bring-in {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.list-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px 8px;
+}
+
+.list-head-list {
+  padding-left: 42px;
+}
+
+.sort {
+  position: relative;
+}
+
+.sort-button {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 4px;
+  color: var(--figma-color-text-secondary);
+}
+
+.sort-button:hover,
+.sort-button[aria-expanded='true'] {
+  color: var(--figma-color-text);
+}
+
+.behind-menu {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+}
+
+.menu {
+  position: absolute;
+  z-index: 5;
+  top: 22px;
+  right: 0;
+  width: 168px;
+  padding: 6px;
+  border-radius: 8px;
+  background: #1e1e1e;
+  box-shadow:
+    0 0 0 1px var(--figma-color-border),
+    0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.menu button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 5px 8px 5px 26px;
+  border-radius: 5px;
+}
+
+.menu button:hover {
+  background: var(--figma-color-bg-brand);
+}
+
+.menu button[aria-checked='true']::before {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 9px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.menu hr {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--figma-color-border);
+}
+
+.view {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 5px;
+  background: var(--figma-color-bg-secondary);
+}
+
+.view button {
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--figma-color-icon-secondary);
+}
+
+.view button[aria-checked='true'] {
+  background: var(--figma-color-border-strong);
+  color: var(--figma-color-text);
+}
+
+.rows,
+.cards {
+  position: relative;
+}
+
+/* Rows and cards have fixed sizes, see LANES in PageList.tsx */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 16px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.row *,
+.card * {
+  cursor: inherit;
+}
+
+.row [data-own] *,
+.card [data-own] * {
+  cursor: pointer;
+}
+
+.row:hover,
+.row.dragged {
+  background: var(--figma-color-bg-hover);
+}
+
+.sorting .row:not(.dragged),
+.sorting .card:not(.dragged) {
+  transition: transform 0.12s ease;
+}
+
+.sorting .row:not(.dragged):hover {
+  background: none;
+}
+
+.dragged {
+  z-index: 3;
+  cursor: grabbing;
+}
+
+.row.dragged {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.grip {
+  display: flex;
+  border-radius: 4px;
+  color: var(--figma-color-icon-secondary);
+}
+
+.row:hover .grip {
+  color: var(--figma-color-icon);
+}
+
+.picture {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.picture img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  background: #ffffff;
+}
+
+.row .picture {
+  width: 30px;
+  height: 42px;
+}
+
+.rows-wide .row .picture {
+  width: 56px;
+}
+
+.picture:empty {
   border-radius: 2px;
   background: var(--figma-color-bg-secondary);
+}
+
+.row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.number {
+  margin-right: 6px;
+}
+
+.unticked .picture {
+  opacity: 0.4;
+}
+
+.unticked .medium {
+  color: var(--figma-color-text-secondary);
+}
+
+.unticked .soft {
+  color: var(--figma-color-text-disabled);
+}
+
+.page-warning .icon-button {
+  color: var(--figma-color-text-warning);
+}
+
+.remove {
+  display: none;
+}
+
+.row:hover .remove,
+.card:hover .remove,
+.row:has(:focus-visible) .remove,
+.card:has(:focus-visible) .remove {
+  display: block;
+}
+
+.sorting .remove {
+  display: none !important;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 130px);
+  grid-auto-rows: 147px;
+  gap: 14px 9px;
+  align-content: start;
+  padding: 2px 16px 16px;
+}
+
+.card {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 130px;
+  height: 125px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  background: var(--figma-color-bg-secondary);
+}
+
+.card:hover .sheet,
+.card.dragged .sheet {
+  background: var(--figma-color-bg-hover);
+}
+
+.card.dragged .sheet {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.card .picture {
+  width: 114px;
+  height: 101px;
+}
+
+.card-tick {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+
+.card-corner {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* What needs attention */
+
+.notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--figma-color-bg-warning-tertiary);
+  color: var(--figma-color-text-warning);
+}
+
+.notice + .notice {
+  border-top: 1px solid var(--figma-color-bg-warning-secondary);
+}
+
+.notice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notice-act {
+  flex: none;
+  margin: 0 -6px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  color: var(--figma-color-text);
+}
+
+.notice-act:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.notice-floating {
+  position: absolute;
+  z-index: 6;
+  right: 12px;
+  bottom: 69px;
+  left: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #1e1e1e;
+  box-shadow:
+    0 0 0 1px var(--figma-color-border),
+    0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+/* A message in the middle: no pages yet, exporting, stopped */
+
+.middle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 20px;
+  padding: 24px 72px;
+  text-align: center;
+}
+
+.middle > * {
+  flex: none;
+}
+
+.middle p {
+  max-width: 100%;
+  color: var(--figma-color-text-secondary);
+}
+
+.middle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.middle-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+}
+
+.middle-actions .button {
+  flex: none;
+}
+
+.working .picture {
+  width: 280px;
+  height: 185px;
+}
+
+.working .picture img,
+.file .picture img {
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.picture:empty {
+  background: none;
+}
+
+.progress {
+  width: 280px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--figma-color-border-strong);
   overflow: hidden;
 }
 
-.progressFill {
+.progress > div {
   height: 100%;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--figma-color-bg-brand);
   transition: width 0.2s ease;
 }
 
-.checkDetail {
-  margin-top: 1px;
-  font: 11px/16px var(--font-family);
-  color: var(--figma-color-text-secondary);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.panel-head + .progress {
+  width: 100%;
+  margin-top: 8px;
 }
 
-.rowStatus {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
+.progress-full > div {
+  background: var(--figma-color-icon-warning);
 }
-.rowStatus > :first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+
+.stopped-sign {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: var(--figma-color-bg-warning-tertiary);
+  color: var(--figma-color-text-warning);
+}
+
+.stopped-sign svg {
+  width: 32px;
+  height: 32px;
+}
+
+.stopped-detail {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Step 2: settings */
+
+.presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.preset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  height: 84px;
+  padding-top: 12px;
+  border: 1px solid var(--figma-color-border);
+  border-radius: 8px;
   white-space: nowrap;
 }
 
-.rowDetails {
-  margin-top: 4px;
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--figma-color-text-secondary, #666);
+.preset svg {
+  margin-bottom: 6px;
+  color: var(--figma-color-icon);
+}
+
+.preset:hover {
+  background: var(--figma-color-bg-secondary);
+}
+
+.preset[aria-checked='true'] {
+  border-color: var(--figma-color-border-brand);
+  background: var(--figma-color-bg-brand-tertiary);
+  box-shadow: inset 0 0 0 0.5px var(--figma-color-border-brand);
+}
+
+.preset[aria-checked='true'] .strong {
+  color: var(--figma-color-text-brand);
+}
+
+.preset[aria-checked='true'] svg {
+  color: var(--figma-color-text);
+}
+
+.target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--figma-color-bg-secondary);
+  font-weight: 500;
+}
+
+.target .soft {
+  font-weight: 400;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  border: 1px solid var(--figma-color-border-strong);
+  border-radius: 5px;
+}
+
+.stepper button {
+  width: 26px;
+  height: 24px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.stepper button:disabled {
+  color: var(--figma-color-text-disabled);
+}
+
+.stepper button:not(:disabled):hover {
+  background: var(--figma-color-bg-hover);
+}
+
+.stepper input {
+  background: none;
+  color: var(--figma-color-text);
+  cursor: text;
+  text-align: center;
+}
+
+.stepper input + span {
+  padding: 0 4px 0 3px;
+}
+
+.lines {
+  border: 1px solid var(--figma-color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.line + .line {
+  border-top: 1px solid var(--figma-color-border);
+}
+
+.line-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+}
+
+.line-head:focus-visible {
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+
+.line-head:hover {
+  background: var(--figma-color-bg-secondary);
+}
+
+.line-head .strong {
+  flex: none;
+}
+
+.line-icon {
+  color: var(--figma-color-icon);
+}
+
+.line-chevron {
+  color: var(--figma-color-icon-secondary);
+}
+
+.line-summary {
+  flex: 1 1 auto;
+  color: var(--figma-color-text-secondary);
+  text-align: right;
+}
+
+.line-summary.warn {
+  color: var(--figma-color-text-warning);
+}
+
+.line-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 12px 16px;
+}
+
+.reset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Fonts */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--figma-color-bg-secondary);
   overflow-wrap: anywhere;
 }
 
-.linkButton {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--figma-color-text-brand, #0d99ff);
-  cursor: pointer;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-.linkButton:disabled {
-  color: var(--figma-color-text-disabled, #b3b3b3);
-  cursor: default;
+.panel-warn {
+  background: var(--figma-color-bg-warning-tertiary);
 }
 
-.fontRowWarn {
-  margin-top: 3px;
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--figma-color-text-warning, #b86200);
+.panel-warn .button-secondary {
+  border-color: #7d6a3a;
 }
 
-.buttonWithIcon {
-  display: inline-flex;
+.panel-warn .box {
+  border-color: #7d6a3a;
+}
+
+.panel-warn .option-help {
+  color: inherit;
+}
+
+.panel-warn .link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.panel-actions,
+.panel-row,
+.panel-head {
+  display: flex;
+  gap: 8px;
+}
+
+.panel-warn p.soft {
+  color: inherit;
+}
+
+.font-rows {
+  display: flex;
+  flex-direction: column;
+  margin: -6px -6px;
+}
+
+.font-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 4px;
+}
+
+.font-row > * {
+  flex: none;
+}
+
+.font-row > .grow {
+  flex: 1 1 0;
+}
+
+.font-row:hover {
+  background: var(--figma-color-bg-secondary);
+}
+
+.stored {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.stored + .stored {
+  border-top: 1px solid var(--figma-color-border);
+}
+
+.stored-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Reasons that lead to layers in Figma */
+
+.reasons {
+  margin: 0 -6px;
+}
+
+.reason {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 6px;
+  border-radius: 4px;
+}
+
+.reason:hover {
+  background: var(--figma-color-bg-secondary);
+}
+
+.reason svg {
+  color: var(--figma-color-icon-secondary);
+}
+
+.reason-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Step 3: the saved file */
+
+.file {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 4px;
-  margin-left: -4px;
+  padding-top: 8px;
+  text-align: center;
 }
 
-.scanBox {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--figma-color-border);
-  border-radius: 4px;
-  background: var(--figma-color-bg-secondary, #f5f5f5);
-}
-.scanBox.warn {
-  border-color: var(--figma-color-icon-warning, #ffcd29);
-}
-.scanBoxHead {
-  margin-right: -6px;
+.file .picture {
+  width: 240px;
+  height: 168px;
+  margin-bottom: 10px;
 }
 
-.scanBoxLine {
-  margin-top: 4px;
-  font-size: 11px;
-  line-height: 16px;
-}
-.scanBoxActions {
+.file h1 {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
 }
 
-.storageBar {
-  margin-top: 8px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--figma-color-bg-secondary, #f0f0f0);
-  overflow: hidden;
+/* Screens behind a link */
+
+.behind-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 16px 0 10px;
+  border-bottom: 1px solid var(--figma-color-border);
 }
-.storageBarFill {
-  height: 100%;
-  border-radius: 2px;
-  background: var(--figma-color-bg-brand, #0d99ff);
+
+.behind-head + .body {
+  gap: 12px;
 }
-.storageBarFill.warn {
-  background: var(--figma-color-icon-warning, #ffcd29);
+
+.inside-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.inside-text {
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--figma-color-bg-secondary);
+}
+
+.inside-text p {
+  cursor: text;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.inside-text p + p {
+  margin-top: 6px;
+}
+
+.images {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.images th,
+.images td {
+  width: 88px;
+  padding: 6px 0;
+  text-align: right;
+}
+
+.images th {
+  color: var(--figma-color-text-secondary);
+  font-weight: 400;
+}
+
+.images th:first-child,
+.images td:first-child {
+  width: auto;
+  text-align: left;
+}
+
+.images td {
+  border-top: 1px solid var(--figma-color-border);
+}
+
+.images button {
+  display: block;
+  max-width: 100%;
+}
+
+.images button:hover {
+  color: var(--figma-color-text-brand);
 }

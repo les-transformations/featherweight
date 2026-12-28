@@ -26,7 +26,6 @@ import {
   sameProfile,
   sharperVariants
 } from './lib/fitToSize'
-import { PixelSize } from './lib/imageDensity'
 import { snapSettings } from './lib/settingsOptions'
 import {
   awaitResponse,
@@ -48,12 +47,14 @@ import {
   setFontFacts
 } from './main/fontStore'
 import {
+  AvailableHandler,
   CancelHandler,
+  CloseHandler,
   DEFAULT_SETTINGS,
   DoneHandler,
-  DoneReport,
   ErrorHandler,
   ExportHandler,
+  ExportProblem,
   ExportRequest,
   FontClearHandler,
   FontDeleteHandler,
@@ -62,7 +63,6 @@ import {
   FontRef,
   FontSaveHandler,
   FontSaveResultHandler,
-  FontsHandler,
   FontBytesHandler,
   FontBytesResultHandler,
   ImageResizeHandler,
@@ -74,6 +74,12 @@ import {
   ResizeManyResultPayload,
   ResizeRequestPayload,
   ResizeResultPayload,
+  PagesAddHandler,
+  PageSource,
+  PageScan,
+  PageScanHandler,
+  PagesHandler,
+  PagesRemoveHandler,
   PdfPartHandler,
   DocNameHandler,
   EditorHandler,
@@ -86,12 +92,11 @@ import {
   ImageCacheHandler,
   ImageProbeHandler,
   ImageProbeItem,
+  ImageSizesHandler,
   FrameFocusHandler,
-  FrameMetaHandler,
   FrameThumbsHandler,
   FrameThumbsRequestHandler,
   NodesFocusHandler,
-  PreflightHandler,
   ProgressHandler,
   Reason,
   ToastHandler,
@@ -102,21 +107,21 @@ import {
   TextValidateHandler,
   TextValidateResult,
   TextValidateResultHandler,
-  SelectionHandler,
   SETTINGS_KEY,
   Settings,
   SettingsHandler,
   SettingsSaveHandler,
   UiReadyHandler
 } from './lib/types'
-import { t } from './lib/i18n'
+import { formatReason, t } from './lib/i18n'
+import { canvasOf, Pages } from './main/pages'
 import {
   ExportableNode,
-  exportableSelection,
+  framesOnCanvas,
   imageEdges,
-  listItems,
   renderThumbs,
-  scanSelection
+  scanPage,
+  selectedPages
 } from './main/selection'
 
 export default async function main(): Promise<void> {
@@ -127,8 +132,21 @@ export default async function main(): Promise<void> {
     emit<DocNameHandler>('doc:name', figma.root.name)
     emit<EditorHandler>('editor', figma.editorType === 'slides' ? 'slides' : 'figma')
     void sendSettings()
-    void loadEdgeCache().then(() => sendSelection(true))
+    void loadEdgeCache()
     void sendStoredFonts()
+    sendAvailable()
+  })
+
+  on<PagesAddHandler>('pages:add', (source) => {
+    if (pages.add(findPages[source]())) sendPages()
+    sendAvailable()
+    void scanPages()
+  })
+
+  on<PagesRemoveHandler>('pages:remove', (ids) => {
+    pages.remove(ids)
+    sendPages()
+    sendAvailable()
   })
 
   on<ExportHandler>('export', (request) => {
@@ -203,7 +221,8 @@ export default async function main(): Promise<void> {
   })
 
   on<FrameThumbsRequestHandler>('frames:thumbs:request', (ids) => {
-    void sendThumbs(ids)
+    for (const id of ids) thumbQueue.add(id)
+    void drawThumbs()
   })
 
   on<FrameFocusHandler>('frame:focus', (id) => {
@@ -222,13 +241,11 @@ export default async function main(): Promise<void> {
     void figma.clientStorage.setAsync(SETTINGS_KEY, value)
   })
 
-  figma.on('selectionchange', () => {
-    if (squelchSelectionEvents > 0) {
-      squelchSelectionEvents -= 1
-      return
-    }
-    scheduleSelection()
+  on<CloseHandler>('close', () => {
+    figma.closePlugin()
   })
+
+  figma.on('selectionchange', scheduleAvailable)
 
   watchContentChanges()
 
@@ -241,13 +258,14 @@ let pendingExport: ExportRequest | null = null
 let outlineFonts: ReadonlySet<string> = new Set()
 
 const WINDOW_WIDTH = 440
-const WINDOW_HEIGHT = 560
+const WINDOW_HEIGHT = 640
 
 const PROGRESS_TOTAL = 1000
 
 type ProgressWindow = { start: number; span: number }
 
-const FULL_WINDOW: ProgressWindow = { start: 0, span: 1 }
+/** The window needs the rest to put the pages together */
+const FULL_WINDOW: ProgressWindow = { start: 0, span: 0.9 }
 const FIT_BASELINE: ProgressWindow = { start: 0, span: 0.45 }
 const FIT_PROBE: ProgressWindow = { start: 0.45, span: 0.15 }
 const FIT_FINAL: ProgressWindow = { start: 0.6, span: 0.4 }
@@ -255,13 +273,37 @@ const FIT_FINAL: ProgressWindow = { start: 0.6, span: 0.4 }
 const PROBE_TIMEOUT_MS = 180_000
 const MEASURE_TIMEOUT_MS = 180_000
 
-function reportProgress(label: string, fraction: number, window: ProgressWindow): void {
+function reportProgress(
+  label: string,
+  fraction: number,
+  window: ProgressWindow,
+  page?: number
+): void {
   const clamped = Math.min(1, Math.max(0, fraction))
   emit<ProgressHandler>('progress', {
     label,
     current: Math.round((window.start + window.span * clamped) * PROGRESS_TOTAL),
-    total: PROGRESS_TOTAL
+    total: PROGRESS_TOTAL,
+    ...(page === undefined ? {} : { page })
   })
+}
+
+/** Ends the export with a sentence written for people */
+class ExportStop extends Error {
+  constructor(
+    message: string,
+    readonly detail?: string
+  ) {
+    super(message)
+  }
+}
+
+function problemOf(error: unknown): ExportProblem {
+  if (error instanceof ExportStop) return { message: error.message, detail: error.detail }
+  return {
+    message: t('export.failed'),
+    detail: error instanceof Error ? error.message : String(error)
+  }
 }
 
 async function runExport(request: ExportRequest): Promise<void> {
@@ -284,16 +326,11 @@ async function runExport(request: ExportRequest): Promise<void> {
       return
     }
 
-    const pass = await runPass(order, settings, FULL_WINDOW)
-    emit<DoneHandler>('done', { fileName: outName, cancelled, skipped: pass.skipped })
+    await runPass(order, settings, FULL_WINDOW)
+    emit<DoneHandler>('done', { fileName: outName, cancelled })
   } catch (error) {
-    if (cancelled) {
-      emit<DoneHandler>('done', { fileName: '', cancelled: true, skipped: [] })
-    } else {
-      emit<ErrorHandler>('error', {
-        message: error instanceof Error ? error.message : String(error)
-      })
-    }
+    if (cancelled) emit<DoneHandler>('done', { fileName: '', cancelled: true })
+    else emit<ErrorHandler>('error', problemOf(error))
   } finally {
     rejectAllPending(t('main.exportFinished'))
     removeLeftoverClones()
@@ -307,25 +344,18 @@ async function runExport(request: ExportRequest): Promise<void> {
   }
 }
 
-type PassResult = {
-  skipped: DoneReport['skipped']
-  imageBytes: number
-}
-
 async function runPass(
   order: string[],
   settings: Settings,
   window: ProgressWindow,
   keepOriginal?: OriginalSink
-): Promise<PassResult> {
-  const skipped: DoneReport['skipped'] = []
-  let imageBytes = 0
-
+): Promise<void> {
   for (let index = 0; index < order.length; index += 1) {
     if (cancelled) break
 
     const at = (within: number): number => (index + within) / order.length
-    reportProgress(t('progress.page', { page: index + 1, pages: order.length }), at(0), window)
+    const page = index + 1
+    reportProgress(t('progress.page'), at(0), window, page)
 
     const result = await exportFrame(order[index], index, {
       settings,
@@ -337,16 +367,7 @@ async function runPass(
       },
       keepOriginal,
       onImageProgress: (current, total) => {
-        reportProgress(
-          t('progress.pageImages', {
-            page: index + 1,
-            pages: order.length,
-            current,
-            total
-          }),
-          at(total === 0 ? 0 : current / total),
-          window
-        )
+        reportProgress(t('progress.images'), at(total === 0 ? 0 : current / total), window, page)
       },
       validateText: (sources: TextRunSource[]) => requestTextValidation(sources),
       isCancelled: () => cancelled,
@@ -356,26 +377,26 @@ async function runPass(
 
     if (cancelled) break
 
-    if (result.ok) {
-      emit<PdfPartHandler>('pdf:part', result.part)
-      imageBytes += result.part.stats.bytesAfter + result.part.stats.bytesUntouched
-    } else {
-      skipped.push({ id: result.id, name: result.name, reason: result.reason })
+    // A PDF that lacks a page can go unnoticed, so there is none at all
+    if (!result.ok) {
+      throw new ExportStop(
+        t('export.pageFailed', { page, name: result.name }),
+        formatReason(result.reason)
+      )
     }
+    emit<PdfPartHandler>('pdf:part', result.part)
   }
-
-  return { skipped, imageBytes }
 }
 
 async function runFitExport(order: string[], settings: Settings, outName: string): Promise<void> {
   const targetBytes = mbToBytes(clampTargetMb(settings.fitTargetMb))
   const baseline = applyProfile(settings, PROFILE_LADDER[BASELINE_INDEX])
 
-  const first = await runPass(order, baseline, FIT_BASELINE, (imageHash, bytes) => {
+  await runPass(order, baseline, FIT_BASELINE, (imageHash, bytes) => {
     emit<ImageCacheHandler>('image:cache', { imageHash, bytes })
   })
   if (cancelled) {
-    emit<DoneHandler>('done', { fileName: outName, cancelled, skipped: first.skipped })
+    emit<DoneHandler>('done', { fileName: outName, cancelled })
     return
   }
 
@@ -384,19 +405,19 @@ async function runFitExport(order: string[], settings: Settings, outName: string
   if (!measured.imagesValid) {
     reportProgress(t('progress.renderRetry'), 0, FIT_BASELINE)
     await waitForImageRenderer()
-    const retry = await runPass(order, baseline, FIT_BASELINE, (imageHash, bytes) => {
+    await runPass(order, baseline, FIT_BASELINE, (imageHash, bytes) => {
       emit<ImageCacheHandler>('image:cache', { imageHash, bytes })
     })
     if (cancelled) {
-      emit<DoneHandler>('done', { fileName: outName, cancelled, skipped: retry.skipped })
+      emit<DoneHandler>('done', { fileName: outName, cancelled })
       return
     }
     measured = await requestMeasurement(outName, targetBytes)
-    if (!measured.imagesValid) throw new Error(t('export.imagesMissing'))
+    if (!measured.imagesValid) throw new ExportStop(t('export.imagesMissing'))
   }
 
   if (measured.pdfBytes <= 0) {
-    emit<DoneHandler>('done', { fileName: outName, cancelled, skipped: first.skipped })
+    emit<DoneHandler>('done', { fileName: outName, cancelled })
     return
   }
 
@@ -473,7 +494,7 @@ async function runFitExport(order: string[], settings: Settings, outName: string
       )
       fit.outcome = decision.outcome
     }
-    emit<DoneHandler>('done', { fileName: outName, cancelled, skipped: first.skipped, fit })
+    emit<DoneHandler>('done', { fileName: outName, cancelled, fit })
     return
   }
 
@@ -491,7 +512,7 @@ async function runFitExport(order: string[], settings: Settings, outName: string
     outcome.kind
   )
   if (cancelled) {
-    emit<DoneHandler>('done', { fileName: outName, cancelled, skipped: first.skipped, fit })
+    emit<DoneHandler>('done', { fileName: outName, cancelled, fit })
     return
   }
   if (direct !== null) {
@@ -504,7 +525,6 @@ async function runFitExport(order: string[], settings: Settings, outName: string
     emit<DoneHandler>('done', {
       fileName: outName,
       cancelled: false,
-      skipped: first.skipped,
       fit,
       saveBest: direct.saveBest
     })
@@ -513,7 +533,6 @@ async function runFitExport(order: string[], settings: Settings, outName: string
 
   const plan = fitAttemptPlan(outcome.profile)
   const attempts: FitAttempt[] = []
-  let skipped: DoneReport['skipped'] = []
   let measureFailed = false
   let reusedBaseline = false
   let failedProfile: CompressionProfile | null = null
@@ -521,7 +540,6 @@ async function runFitExport(order: string[], settings: Settings, outName: string
     const profile = plan[index]
     if (sameProfile(profile, PROFILE_LADDER[BASELINE_INDEX])) {
       attempts.push(baselineActual)
-      skipped = first.skipped
       reusedBaseline = true
       console.log('[fit] reused verified baseline instead of duplicate Figma export')
       break
@@ -533,19 +551,17 @@ async function runFitExport(order: string[], settings: Settings, outName: string
       0,
       FIT_FINAL
     )
-    const pass = await runPass(order, applyProfile(settings, profile), FIT_FINAL)
-    skipped = pass.skipped
+    await runPass(order, applyProfile(settings, profile), FIT_FINAL)
     if (cancelled) break
     reportProgress(t('progress.measure'), 1, FIT_FINAL)
     let check = await requestMeasurement(outName, targetBytes)
     if (!check.imagesValid) {
       reportProgress(t('progress.renderRetry'), 0, FIT_FINAL)
       await waitForImageRenderer()
-      const retry = await runPass(order, applyProfile(settings, profile), FIT_FINAL)
-      skipped = retry.skipped
+      await runPass(order, applyProfile(settings, profile), FIT_FINAL)
       if (cancelled) break
       check = await requestMeasurement(outName, targetBytes)
-      if (!check.imagesValid) throw new Error(t('export.imagesMissing'))
+      if (!check.imagesValid) throw new ExportStop(t('export.imagesMissing'))
     }
     if (check.pdfBytes <= 0) {
       measureFailed = true
@@ -565,7 +581,7 @@ async function runFitExport(order: string[], settings: Settings, outName: string
     if (check.pdfBytes <= targetBytes) break
   }
   if (cancelled) {
-    emit<DoneHandler>('done', { fileName: outName, cancelled, skipped, fit })
+    emit<DoneHandler>('done', { fileName: outName, cancelled, fit })
     return
   }
   const decision = decideFit(
@@ -594,7 +610,6 @@ async function runFitExport(order: string[], settings: Settings, outName: string
   emit<DoneHandler>('done', {
     fileName: outName,
     cancelled,
-    skipped,
     fit,
     saveBest: save.saveBest,
     saveBaseline
@@ -826,8 +841,7 @@ async function requestMeasurement(outName: string, keepUnder?: number): Promise<
     measureOnly: true,
     keepUnder,
     fileName: outName,
-    cancelled: false,
-    skipped: []
+    cancelled: false
   })
   return await promise
 }
@@ -893,160 +907,175 @@ async function sendSettings(): Promise<void> {
   emit<SettingsHandler>('settings', value)
 }
 
-let squelchSelectionEvents = 0
-
 async function focusFrame(id: string): Promise<void> {
   const node = await figma.getNodeByIdAsync(id)
   if (node === null || node.type === 'DOCUMENT' || node.type === 'PAGE') return
-  figma.viewport.scrollAndZoomIntoView([node as SceneNode])
+  await openCanvasOf(node)
+  figma.viewport.scrollAndZoomIntoView([node])
 }
 
 async function focusNodes(ids: string[]): Promise<void> {
-  const nodes: SceneNode[] = []
-  for (const id of ids) {
-    const node = await figma.getNodeByIdAsync(id)
-    if (node !== null && node.type !== 'DOCUMENT' && node.type !== 'PAGE') {
-      nodes.push(node as SceneNode)
-    }
-  }
-  if (nodes.length === 0) return
-
-  const current = figma.currentPage.selection
-  const same =
-    current.length === nodes.length && current.every((node, index) => node.id === nodes[index].id)
-  if (!same) {
-    squelchSelectionEvents += 1
-    try {
-      figma.currentPage.selection = nodes
-    } catch {
-      squelchSelectionEvents -= 1
-      return
-    }
-  }
-  figma.viewport.scrollAndZoomIntoView(nodes)
-}
-
-const SELECTION_DEBOUNCE_MS = 60
-let selectionTimer: ReturnType<typeof setTimeout> | null = null
-let selectionGeneration = 0
-let selectionSignature = ''
-let selectionNodes: ExportableNode[] = []
-
-function scheduleSelection(): void {
-  if (selectionTimer !== null) clearTimeout(selectionTimer)
-  selectionTimer = setTimeout(() => {
-    selectionTimer = null
-    void sendSelection()
-  }, SELECTION_DEBOUNCE_MS)
-}
-
-async function sendSelection(force = false): Promise<void> {
-  const nodes = exportableSelection()
-  const signature = nodes.map((node) => node.id).join('\n')
-  if (!force && signature === selectionSignature) return
-  selectionSignature = signature
-  selectionNodes = nodes
-
-  selectionGeneration += 1
-  const generation = selectionGeneration
-  const isStale = (): boolean => generation !== selectionGeneration
-
-  emit<SelectionHandler>('selection', listItems(nodes))
-  await sendScan(nodes, isStale)
-}
-
-async function sendScan(nodes: ExportableNode[], isStale: () => boolean): Promise<void> {
-  const scan = await scanSelection(nodes, isStale)
-  if (scan === null) return
-  emit<FrameMetaHandler>(
-    'frames:meta',
-    scan.items.map((item) => ({
-      id: item.id,
-      imageCount: item.imageCount,
-      textCount: item.textCount
-    }))
+  const found = await Promise.all(ids.map((id) => figma.getNodeByIdAsync(id)))
+  const nodes = found.filter(
+    (node): node is SceneNode => node !== null && node.type !== 'DOCUMENT' && node.type !== 'PAGE'
   )
-  emit<FontsHandler>('fonts', scan.fonts)
-
-  const hashes = scan.frames.flatMap((frame) => frame.images.map((usage) => usage.imageHash))
-  const preflightWith = (sizes: Record<string, PixelSize>, sizing: boolean): void => {
-    const edges: Record<string, number> = {}
-    for (const [hash, size] of Object.entries(sizes)) {
-      edges[hash] = Math.max(size.width, size.height)
-    }
-    emit<PreflightHandler>('preflight', {
-      frames: scan.frames,
-      imageEdges: edges,
-      imageSizes: sizes,
-      textRejects: scan.textRejects,
-      sizing
-    })
+  if (nodes.length === 0) return
+  await openCanvasOf(nodes[0])
+  // Figma can only select on the page that is open
+  const here = nodes.filter((node) => canvasOf(node)?.id === figma.currentPage.id)
+  try {
+    figma.currentPage.selection = here
+  } catch {
+    // Some layers can't be selected. Showing where they are still helps
   }
-  const edges = await imageEdges(hashes, isStale, (partial) => {
-    if (!isStale()) preflightWith(partial, true)
+  figma.viewport.scrollAndZoomIntoView(here)
+}
+
+async function openCanvasOf(node: BaseNode): Promise<void> {
+  const canvas = canvasOf(node)
+  if (canvas !== null && canvas.id !== figma.currentPage.id) await figma.setCurrentPageAsync(canvas)
+}
+
+const pages = new Pages()
+
+const findPages: Record<PageSource, () => ExportableNode[]> = {
+  all: framesOnCanvas,
+  selection: selectedPages
+}
+
+function sendPages(): void {
+  emit<PagesHandler>('pages', pages.items())
+}
+
+function sendAvailable(): void {
+  const count = (nodes: readonly ExportableNode[]): { total: number; fresh: number } => ({
+    total: nodes.length,
+    fresh: nodes.filter((node) => !pages.has(node.id)).length
   })
-  if (isStale()) return
-  preflightWith(edges, false)
+  emit<AvailableHandler>('pages:available', {
+    all: count(findPages.all()),
+    selection: count(findPages.selection())
+  })
+}
+
+const AVAILABLE_DEBOUNCE_MS = 60
+let availableTimer: ReturnType<typeof setTimeout> | null = null
+
+function scheduleAvailable(): void {
+  if (availableTimer !== null) clearTimeout(availableTimer)
+  availableTimer = setTimeout(() => {
+    availableTimer = null
+    sendAvailable()
+  }, AVAILABLE_DEBOUNCE_MS)
+}
+
+let scanning = false
+
+/** Looks through every page that is new or has changed, one after the other */
+async function scanPages(): Promise<void> {
+  if (scanning) return
+  scanning = true
+  try {
+    for (let page = pages.nextToScan(); page !== undefined; page = pages.nextToScan()) {
+      const { node, version } = page
+      const isStale = (): boolean => page?.version !== version || !pages.has(node.id)
+      const found = await scanPage(node, isStale).catch((error: unknown) => {
+        console.warn('[Featherweight] could not look through a page', error)
+        const empty: PageScan = {
+          id: node.id,
+          longEdge: 0,
+          images: [],
+          textCount: 0,
+          fonts: [],
+          textRejects: []
+        }
+        return { scan: empty, inside: new Set<string>() }
+      })
+      if (found === null) continue
+      pages.settle(page, version, found)
+      emit<PageScanHandler>('pages:scan', found.scan)
+    }
+  } finally {
+    scanning = false
+  }
+  void sizeImages()
+}
+
+let sizing = false
+let sizeAgain = false
+
+async function sizeImages(): Promise<void> {
+  sizeAgain = true
+  if (sizing) return
+  sizing = true
+  try {
+    while (sizeAgain) {
+      sizeAgain = false
+      const send = (sizes: Parameters<ImageSizesHandler['handler']>[0]): void =>
+        emit<ImageSizesHandler>('images:sizes', sizes)
+      send(await imageEdges(pages.imageHashes(), () => false, send))
+    }
+  } finally {
+    sizing = false
+  }
 }
 
 const CONTENT_DEBOUNCE_MS = 400
 let contentTimer: ReturnType<typeof setTimeout> | null = null
+const touched = new Set<string>()
 
-function scheduleContentRefresh(): void {
-  if (contentTimer !== null) clearTimeout(contentTimer)
-  contentTimer = setTimeout(() => {
-    contentTimer = null
-    void refreshPreflight()
-  }, CONTENT_DEBOUNCE_MS)
-}
-
-async function refreshPreflight(): Promise<void> {
-  if (exporting) return
-  const nodes = selectionNodes.filter((node) => !node.removed)
-  if (nodes.length === 0) return
-  selectionGeneration += 1
-  const generation = selectionGeneration
-  await sendScan(nodes, () => generation !== selectionGeneration)
+function refreshPages(): void {
+  contentTimer = null
+  const deleted = pages.dropDeleted()
+  pages.markChanged(touched)
+  if (deleted || touched.size > 0) sendPages()
+  touched.clear()
+  sendAvailable()
+  void scanPages()
 }
 
 function watchContentChanges(): void {
   let watched: PageNode | null = null
-  const onChange = (event: NodeChangeEvent): void => {
-    if (exporting || selectionNodes.length === 0) return
-    const selected = new Set(selectionNodes.map((node) => node.id))
-    if (event.nodeChanges.some((change) => touchesSelection(change, selected))) {
-      scheduleContentRefresh()
+  const onChange = ({ nodeChanges }: NodeChangeEvent): void => {
+    for (const change of nodeChanges) {
+      for (const id of pages.touchedBy(change)) touched.add(id)
     }
+    // An export makes and removes copies all the time, which changes nothing for the list
+    const recount = !exporting && nodeChanges.some((change) => change.type !== 'PROPERTY_CHANGE')
+    if (touched.size === 0 && !recount) return
+    if (contentTimer !== null) clearTimeout(contentTimer)
+    contentTimer = setTimeout(refreshPages, CONTENT_DEBOUNCE_MS)
   }
   const attach = (): void => {
     if (watched !== null) watched.off('nodechange', onChange)
     watched = figma.currentPage
     watched.on('nodechange', onChange)
+    scheduleAvailable()
   }
   attach()
   figma.on('currentpagechange', attach)
 }
 
-function touchesSelection(change: NodeChange, selected: ReadonlySet<string>): boolean {
-  if (change.type === 'DELETE' || change.node.removed) return true
-  for (let node: BaseNode | null = change.node as SceneNode; node !== null; node = node.parent) {
-    if (node.type === 'PAGE' || node.type === 'DOCUMENT') return false
-    if (selected.has(node.id)) return true
-  }
-  return false
-}
+const THUMBS_AT_ONCE = 6
+const thumbQueue = new Set<string>()
+let drawing = false
 
-async function sendThumbs(ids: readonly string[]): Promise<void> {
-  const generation = selectionGeneration
-  const isStale = (): boolean => generation !== selectionGeneration
-  const byId = new Map(selectionNodes.map((node) => [node.id, node]))
-  const nodes = ids
-    .map((id) => byId.get(id))
-    .filter((node): node is ExportableNode => node !== undefined)
-  await renderThumbs(nodes, isStale, (batch) => {
-    if (isStale()) return
-    emit<FrameThumbsHandler>('frames:thumbs', batch)
-  })
+async function drawThumbs(): Promise<void> {
+  if (drawing) return
+  drawing = true
+  try {
+    while (thumbQueue.size > 0) {
+      const ids = [...thumbQueue].slice(0, THUMBS_AT_ONCE)
+      for (const id of ids) thumbQueue.delete(id)
+      const nodes = ids
+        .map((id) => pages.find(id))
+        .filter((node): node is ExportableNode => node !== undefined && !node.removed)
+      const thumbs = await renderThumbs(nodes)
+      if (thumbs.length > 0) emit<FrameThumbsHandler>('frames:thumbs', thumbs)
+    }
+  } finally {
+    drawing = false
+  }
 }
 
 async function cleanupOrphanFonts(): Promise<void> {

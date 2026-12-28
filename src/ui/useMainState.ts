@@ -1,17 +1,18 @@
 import { emit, on } from '@create-figma-plugin/utilities'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 
+import { PixelSize } from '../lib/imageDensity'
+import { Scans } from '../lib/pageScans'
 import {
+  Available,
+  AvailableHandler,
   DEFAULT_SETTINGS,
   DocNameHandler,
   EditorHandler,
   EditorKind,
   FontBytesResultHandler,
   FontSaveResultHandler,
-  FontsHandler,
-  FontUsage,
   FrameItem,
-  FrameMetaHandler,
   FrameThumbsHandler,
   ImageCacheHandler,
   ImageProbeHandler,
@@ -20,10 +21,11 @@ import {
   ImageResizeManyHandler,
   ImageResizeManyResultHandler,
   ImageResizeResultHandler,
+  ImageSizesHandler,
   NoticeHandler,
-  Preflight,
-  PreflightHandler,
-  SelectionHandler,
+  PageScan,
+  PageScanHandler,
+  PagesHandler,
   Settings,
   SettingsHandler,
   SettingsSaveHandler,
@@ -55,10 +57,12 @@ const SAVE_DEBOUNCE_MS = 200
 const STILL_BUSY_MS = 5_000
 
 export type MainState = {
+  /** The pages the user added, in the order they did */
   items: FrameItem[]
-  selectionSerial: number
-  preflight: Preflight | null
-  fonts: FontUsage[]
+  available: Available | null
+  scans: Scans
+  imageSizes: Record<string, PixelSize>
+  thumbs: ReadonlyMap<string, Uint8Array>
   storedFonts: StoredFont[]
   editor: EditorKind
   notice: Notice
@@ -68,11 +72,18 @@ export type MainState = {
   showNotice: (next: Notice) => void
 }
 
+/** Leaves out what belongs to pages that are no longer in the list */
+function onlyIds<T>(all: ReadonlyMap<string, T>, ids: ReadonlySet<string>): ReadonlyMap<string, T> {
+  const kept = [...all].filter(([id]) => ids.has(id))
+  return kept.length === all.size ? all : new Map(kept)
+}
+
 export function useMainState(): MainState {
   const [items, setItems] = useState<FrameItem[]>([])
-  const [selectionSerial, setSelectionSerial] = useState(0)
-  const [preflight, setPreflight] = useState<Preflight | null>(null)
-  const [fonts, setFonts] = useState<FontUsage[]>([])
+  const [available, setAvailable] = useState<Available | null>(null)
+  const [scans, setScans] = useState<ReadonlyMap<string, PageScan>>(new Map())
+  const [imageSizes, setImageSizes] = useState<Record<string, PixelSize>>({})
+  const [thumbs, setThumbs] = useState<ReadonlyMap<string, Uint8Array>>(new Map())
   const [storedFonts, setStoredFonts] = useState<StoredFont[]>([])
   const [notice, setNotice] = useState<Notice>(null)
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
@@ -90,35 +101,26 @@ export function useMainState(): MainState {
   }, [])
 
   useEffect(() => {
-    const offSelection = on<SelectionHandler>('selection', (next) => {
+    const offAvailable = on<AvailableHandler>('pages:available', setAvailable)
+    const offPages = on<PagesHandler>('pages', (next) => {
+      const ids = new Set(next.map((item) => item.id))
       setItems(next)
-      setPreflight(null)
-      setSelectionSerial((serial) => serial + 1)
+      setScans((previous) => onlyIds(previous, ids))
+      setThumbs((previous) => onlyIds(previous, ids))
     })
-    const offPreflight = on<PreflightHandler>('preflight', setPreflight)
-    const offMeta = on<FrameMetaHandler>('frames:meta', (meta) => {
-      const byId = new Map(meta.map((entry) => [entry.id, entry]))
-      setItems((previous) =>
-        previous.map((item) => {
-          const found = byId.get(item.id)
-          return found === undefined
-            ? item
-            : { ...item, imageCount: found.imageCount, textCount: found.textCount }
-        })
-      )
+    const offScan = on<PageScanHandler>('pages:scan', (scan) => {
+      setScans((previous) => new Map(previous).set(scan.id, scan))
     })
-    const offThumbs = on<FrameThumbsHandler>('frames:thumbs', (thumbs) => {
-      const byId = new Map(thumbs.map((entry) => [entry.id, entry.thumb]))
-      setItems((previous) =>
-        previous.map((item) => {
-          const thumb = byId.get(item.id)
-          return thumb === undefined ? item : { ...item, thumb }
-        })
-      )
+    const offSizes = on<ImageSizesHandler>('images:sizes', setImageSizes)
+    const offThumbs = on<FrameThumbsHandler>('frames:thumbs', (batch) => {
+      setThumbs((previous) => {
+        const next = new Map(previous)
+        for (const { id, thumb } of batch) next.set(id, thumb)
+        return next
+      })
     })
     const offDocName = on<DocNameHandler>('doc:name', setDocName)
     const offEditor = on<EditorHandler>('editor', setEditor)
-    const offFonts = on<FontsHandler>('fonts', setFonts)
     const offStored = on<StoredFontsHandler>('fonts:stored', (next) => {
       resetFontCache()
       forgetLooks()
@@ -202,13 +204,13 @@ export function useMainState(): MainState {
     emit<UiReadyHandler>('ui:ready')
 
     return () => {
-      offSelection()
-      offPreflight()
-      offMeta()
+      offAvailable()
+      offPages()
+      offScan()
+      offSizes()
       offThumbs()
       offDocName()
       offEditor()
-      offFonts()
       offStored()
       offNotice()
       offSettings()
@@ -235,9 +237,10 @@ export function useMainState(): MainState {
 
   return {
     items,
-    selectionSerial,
-    preflight,
-    fonts,
+    available,
+    scans,
+    imageSizes,
+    thumbs,
     storedFonts,
     editor,
     notice,

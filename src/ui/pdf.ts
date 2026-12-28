@@ -1,4 +1,5 @@
 import { t } from '../lib/i18n'
+import { DEFAULT_AUTHOR, PdfDetails } from '../lib/pdfDetails'
 import { PageTarget, Reason } from '../lib/types'
 import {
   PDFArray,
@@ -27,9 +28,11 @@ export type MergePart = {
   pageLinks?: Readonly<Record<string, PageTarget>>
 }
 
-export type MergeMeta = {
+export type MergeMeta = Partial<PdfDetails> & {
   title: string
   createdAt: Date
+  /** Called after each page, with how many are in */
+  onPage?: (done: number) => void
   drawText?: (
     document: PDFDocument,
     page: PDFPage,
@@ -63,8 +66,7 @@ export type OutlineCost = {
   vectorBytes: number
 }
 
-/** Document properties of every exported PDF. macOS shows them as Author, Content creator and Encoding software */
-export const AUTHOR = 'Creatives at Suraasa'
+/** Document properties of every exported PDF. macOS shows them as Content creator and Encoding software */
 export const CREATOR = 'Suraasa'
 export const PRODUCER = `Featherweight ${PLUGIN_VERSION} via Figma`
 /** Tells screen readers how to pronounce the text */
@@ -85,7 +87,8 @@ export async function mergePdfs(
   const pageOf = new Map<number, PDFPage>()
   const jumps: PageJump[] = []
 
-  for (const part of ordered) {
+  for (const [done, part] of ordered.entries()) {
+    meta.onPage?.(done)
     const source = await PDFDocument.load(part.bytes)
     const pages = await out.copyPages(source, source.getPageIndices())
     for (const [index, page] of pages.entries()) {
@@ -108,7 +111,10 @@ export async function mergePdfs(
   if (tagged.length === out.getPageCount()) writeTags(out, tagged)
 
   out.setTitle(meta.title, { showInWindowTitleBar: true })
-  out.setAuthor(AUTHOR)
+  out.setAuthor(meta.author || DEFAULT_AUTHOR)
+  if (meta.subject) out.setSubject(meta.subject)
+  // pdf-lib puts spaces between keywords, which would run words of one keyword into the next
+  if (meta.keywords) out.setKeywords([meta.keywords])
   out.setCreator(CREATOR)
   out.setProducer(PRODUCER)
   out.setLanguage(LANGUAGE)
