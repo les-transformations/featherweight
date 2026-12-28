@@ -1,6 +1,3 @@
-// 잘라 넣기 — 메인의 결정과 교체. 조각 합이 W₀ 보다 작을 때만 자리마다 조각을 꽂고, 아니면 W₀.
-// 자리·수치는 2026-09-10 실측 프레임(사진 3000×4000, 균형 프리셋)과 같다.
-
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
@@ -124,7 +121,7 @@ function frame(withWhole: boolean): FakeNode {
 let created: string[] = []
 let sent = 0
 let sentMany = 0
-let manyBytes = [30_000, 110_000, 7_000, 160_000] // A·B·D·C 조각 — 합 307,000 < W₀ 500,000
+let manyBytes = [30_000, 110_000, 7_000, 160_000]
 let manyOk = true
 let failure: 'create' | 'read' | null = null
 
@@ -204,7 +201,6 @@ const run = (root: FakeNode) =>
 const fillOf = (root: FakeNode, id: string) =>
   (root.children.find((c) => c.id === id) as FakeNode).fills[0]
 
-/** 손댄 원본은 해시로 쌓인다(쪽마다 세지 않으려고) — 단언은 개수로 본다 */
 const counts = (stats: ImageStats) => ({
   ...stats,
   processed: stats.processed.length,
@@ -241,8 +237,8 @@ describe('image request identity for candidate reuse', () => {
   )
 })
 
-describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
-  it('가로만 확대된 FILL도 로컬 상자의 구도로 창을 계산한다', () => {
+describe('shrinkImages: crops to the visible window', () => {
+  it('a FILL stretched only in width still uses the framing of its local box', () => {
     const node = rect('scaled', 100, 100, fill())
     node.absoluteTransform = [
       [2, 0, 0],
@@ -259,7 +255,7 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
   })
 
   it.each(['create', 'read'] as const)(
-    '조각 %s 예외에도 기존 축소본과 바이트 통계를 보존한다 — 경고가 아니라 복구로 센다',
+    'keeps the reduced copy and its statistics when piece %s throws, counted as recovery',
     async (kind) => {
       failure = kind
       const root = frame(false)
@@ -276,9 +272,8 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
     }
   )
 
-  it('조각 합이 W₀ 와 거의 같으면(최소 절감 미달) W₀ 다 — 이미지 한 장을 더 만들 값어치가 없다', async () => {
-    // A·B·D·C 묶음의 밀도 이득은 C(1440→1440) 때문에 1 근처 → 5% 는 줄어야 한다
-    manyBytes = [30_000, 110_000, 7_000, 333_000] // 480,000 = W₀ 의 96%
+  it('W₀ when the pieces save almost nothing', async () => {
+    manyBytes = [30_000, 110_000, 7_000, 333_000]
     const root = frame(false)
     const stats = await run(root)
     expect(created).toEqual(['new-1'])
@@ -286,22 +281,21 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
     expect(counts(stats)).toMatchObject({ cropped: 0, recovered: 0, bytesAfter: 500_000 })
   })
 
-  it('밀도가 크게 높아지는 후보는 작은 절감으로도 조각이다', async () => {
-    // A 하나뿐이면 조각 303px 이 기존 145px 의 두 배 — 분리된 기준(1% 만 줄어도)
+  it('pieces when density rises a lot, even for a small saving', async () => {
     const root = frameA()
-    manyBytes = [490_000] // W₀ 의 98%
+    manyBytes = [490_000]
     const stats = await run(root)
     expect(fillOf(root, 'A')).toMatchObject({ scaleMode: 'CROP', imageHash: 'new-2' })
     expect(counts(stats)).toMatchObject({ cropped: 1, bytesAfter: 490_000 })
   })
 
-  it('조각 합이 W₀ 보다 작으면 자리마다 조각을 CROP + T′ 로 꽂는다', async () => {
+  it('places each piece as CROP + T′ when together they are smaller than W₀', async () => {
     const root = frame(false)
     const stats = await run(root)
 
-    expect(sent).toBe(1) // W₀ 한 번
-    expect(sentMany).toBe(1) // 조각 넷은 한 번에
-    expect(created).toEqual(['new-1', 'new-2', 'new-3', 'new-4', 'new-5']) // W₀ + 조각 4
+    expect(sent).toBe(1)
+    expect(sentMany).toBe(1)
+    expect(created).toEqual(['new-1', 'new-2', 'new-3', 'new-4', 'new-5'])
     expect(counts(stats)).toMatchObject({
       processed: 1,
       cropped: 1,
@@ -316,7 +310,6 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
     expect(a.imageTransform).toEqual(
       pieceTransform(window, SOURCE, enclosingRect(window.bbox, SOURCE)).map((row) => [...row])
     )
-    // FILL 가로띠도 CROP 으로 바뀐다 — 가운데 창
     const c = fillOf(root, 'C')
     expect(c.scaleMode).toBe('CROP')
     expect(c.imageHash).toBe('new-5')
@@ -327,7 +320,7 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
     expect((c as { opacity: number }).opacity).toBe(1)
   })
 
-  it('다음 프레임의 같은 자리들은 UI 도 createImage 도 없이 같은 조각을 받는다', async () => {
+  it('the same uses in the next frame get the same pieces without the UI or createImage', async () => {
     const first = frame(false)
     const second = frame(false)
     await run(first)
@@ -339,7 +332,7 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
     expect(counts(stats)).toMatchObject({ processed: 1, cropped: 1, bytesAfter: 307_000 })
   })
 
-  it('조각 합이 W₀ 이상이면 W₀ 다 — 조각은 만들지도 않는다', async () => {
+  it('W₀ when the pieces are not smaller, and no pieces are made', async () => {
     manyBytes = [200_000, 200_000, 50_000, 160_000] // 610,000 ≥ 500,000
     const root = frame(false)
     const stats = await run(root)
@@ -354,7 +347,7 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
     expect(counts(stats)).toMatchObject({ processed: 1, cropped: 0, bytesAfter: 500_000 })
   })
 
-  it('통째로 보는 자리가 있으면 조각을 묻지도 않는다 — W₀ 가 남아야 해서', async () => {
+  it('does not ask for pieces when a use shows the whole image', async () => {
     const root = frame(true)
     const stats = await run(root)
     expect(sentMany).toBe(0)
@@ -363,7 +356,7 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
     expect(counts(stats)).toMatchObject({ processed: 1, cropped: 0 })
   })
 
-  it('조각 인코딩이 실패하면 W₀ 로 물러서고 복구로 센다 — 절감 부족과 다르다', async () => {
+  it('falls back to W₀ when encoding a piece fails, counted as recovery', async () => {
     manyOk = false
     const root = frame(false)
     const stats = await run(root)
@@ -378,7 +371,7 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
     })
   })
 
-  it('sendMany 가 없으면(옛 호출자) 오늘 그대로다', async () => {
+  it('unchanged without sendMany (old callers)', async () => {
     const root = frame(false)
     const stats = await shrinkImages(
       root as unknown as SceneNode,
@@ -392,8 +385,8 @@ describe('shrinkImages — 보이는 창만 잘라 넣기', () => {
   })
 })
 
-describe('잘라 넣기 끄기', () => {
-  it('cropToVisible 이 꺼지면 조각을 묻지 않고 W₀ 다', async () => {
+describe('turning cropping off', () => {
+  it('W₀ without asking for pieces when cropToVisible is off', async () => {
     const root = frame(false)
     const stats = await shrinkImages(
       root as unknown as SceneNode,
@@ -410,7 +403,7 @@ describe('잘라 넣기 끄기', () => {
     expect(counts(stats)).toMatchObject({ processed: 1, cropped: 0 })
   })
 
-  it('저장된 옛 설정에 항목이 없으면 기본은 켬', async () => {
+  it('on by default when an old save lacks the setting', async () => {
     const { snapSettings } = await import('../src/lib/settingsOptions')
     expect(snapSettings({}).cropToVisible).toBe(true)
     expect(snapSettings({ cropToVisible: false }).cropToVisible).toBe(false)

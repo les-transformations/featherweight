@@ -1,7 +1,6 @@
 import { JSDOM } from 'jsdom'
 import { describe, expect, it, vi } from 'vitest'
 
-// 폰트 파일·브리지 없이 — 배치 결과만 흉내 낸다
 const { probes } = vi.hoisted(() => ({ probes: new Map<string, unknown>() }))
 vi.mock('../src/ui/fontSource', () => ({
   checkCoverage: async () => ({ ok: true }),
@@ -16,7 +15,6 @@ import { validateSources } from '../src/ui/validateText'
 const parseXml = (svg: string): Document =>
   new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document
 
-/** 글자마다 전진폭 advance, 잉크 0..advance 인 단순 폰트 (upem 1000) */
 function fakeProbe(advance: number) {
   return {
     unitsPerEm: 1000,
@@ -61,14 +59,14 @@ function source(nodeId: string, family: string, inkWidth?: number): TextRunSourc
   }
 }
 
-describe('validateSources — 폰트 판 대조', () => {
-  it('Figma 가 그린 폭과 우리 폰트의 폭이 같으면 통과', async () => {
-    probes.set('Same Regular', fakeProbe(600)) // 5글자 × 6pt = 30pt
+describe('validateSources: comparing font versions', () => {
+  it("passes when our font is as wide as Figma's text", async () => {
+    probes.set('Same Regular', fakeProbe(600))
     const outcome = await validateSources([source('a', 'Same', 30)], [], undefined, parseXml)
     expect(outcome.eligible).toEqual(['a'])
   })
 
-  it('폭이 허용치를 넘게 다르면 그 폰트를 쓰는 노드는 전부 아웃라인 — 사유에 차이(%)', async () => {
+  it('beyond the tolerance, every node with that font is outlined, with the difference as the reason', async () => {
     probes.set('Other Regular', fakeProbe(600))
     const outcome = await validateSources(
       [source('a', 'Other', 33), source('b', 'Other'), source('c', 'Same', 30)],
@@ -84,7 +82,7 @@ describe('validateSources — 폰트 판 대조', () => {
     })
   })
 
-  it('폭을 모르는 노드뿐이면 검사하지 않는다', async () => {
+  it('does not check when no node knows its width', async () => {
     probes.set('Unknown Regular', fakeProbe(600))
     const outcome = await validateSources([source('a', 'Unknown')], [], undefined, parseXml)
     expect(outcome.eligible).toEqual(['a'])

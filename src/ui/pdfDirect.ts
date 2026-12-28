@@ -1,6 +1,3 @@
-// Fit to Size fast path: 기준 PDF의 확실히 식별한 불투명 JPEG만 후보 결과로 바꾼다.
-// 매칭되지 않는 이미지는 기준 상태로 두고, 구조가 안전하지 않으면 전체를 기존 Figma export로 물린다.
-
 import {
   decodePDFRawStream,
   PDFArray,
@@ -50,7 +47,6 @@ export function signatureDistance(a: PixelSignature, b: PixelSignature): number 
   return sum / a.length
 }
 
-/** 압축 방식이 달라도 같은 사진이면 가까운 16×16 RGB 지문. */
 export async function visualSignature(bytes: Uint8Array): Promise<PixelSignature> {
   let bitmap: ImageBitmap | undefined
   try {
@@ -110,7 +106,6 @@ async function mappingsForPage(
       beforeSlots.size !== afterSlots.size ||
       [...beforeSlots.keys()].some((slot) => !afterSlots.has(slot))
     ) {
-      // 한 객체를 여러 조각으로 나누거나 그 반대는 콘텐츠 연산까지 바꿔야 한다. 기준 결과를 유지한다.
       complete = false
       continue
     }
@@ -119,12 +114,10 @@ async function mappingsForPage(
       const rawTarget = afterSlots.get(slot) as DirectImageSource
       if (from.key === rawTarget.key) continue
       if (rawTarget.mime !== 'image/jpeg') {
-        // 투명 PNG는 색 스트림과 SMask를 함께 다시 만들어야 한다. 기준 이미지를 유지한다.
         complete = false
         continue
       }
 
-      // Figma가 PDF export에서 하는 마지막 JPEG 변환을 iframe에서 미리 한다.
       const bytes = await figmaJpegOf(rawTarget.bytes)
       const size = imageDimensions(bytes)
       if (size === null || size.width !== rawTarget.width || size.height !== rawTarget.height) {
@@ -151,10 +144,6 @@ async function mappingsForPage(
   return { mappings: [...mappings.values()], complete }
 }
 
-/**
- * Figma 표본에서 확인한 sRGB2014 ICC만 허용한다. 이중 체크섬은 호환성 식별용이며 보안 해시가 아니다.
- * SHA-256과 재현 절차는 docs/EXPORT-PERFORMANCE.md에 기록한다. 다른 RGB 프로필은 전체 export로 물린다.
- */
 export function isKnownSrgbIcc(bytes: Uint8Array): boolean {
   if (bytes.length !== 3024) return false
   let fnv = 0x811c9dc5
@@ -247,9 +236,6 @@ function assertPatchableImage(image: PDFRawStream): void {
 
 type SignedMapping = DirectImageMapping & { signature: PixelSignature }
 
-/**
- * 한 부분 PDF를 직접 교체한다. signatureReader 주입은 브라우저 비트맵 API 없는 단위 테스트용이다.
- */
 export async function patchPdfPartDirect(
   bytes: Uint8Array,
   mappings: readonly DirectImageMapping[],

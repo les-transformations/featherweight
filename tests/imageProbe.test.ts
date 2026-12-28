@@ -1,5 +1,3 @@
-// 목표 용량 예측이 export 와 같은 눈으로 세는가.
-
 import { describe, expect, it } from 'vitest'
 
 import { CROP_RULES } from '../src/lib/imageCrop'
@@ -50,8 +48,8 @@ const whole = (nodeId: string): ImageUsage => ({
 })
 const A = crop('A', 100, 0.1, 0.075, 0.45, 0.4625)
 
-describe('probeItemsFrom — 쪽마다 하나, 조각 계획을 들고', () => {
-  it('잘라 쓴 자리만 있는 쪽은 조각 계획이 붙고, 전체가 보이는 자리가 있는 쪽은 W₀ 뿐이다', () => {
+describe('probeItemsFrom: one per page, with its crop plan', () => {
+  it('a page with only cropped uses gets a crop plan, one that shows the whole image gets W₀ only', () => {
     const [cropped] = probeItemsFrom([A], SETTINGS, sizes, seen)
     expect(cropped).toMatchObject({
       imageHash: 'photo',
@@ -65,7 +63,7 @@ describe('probeItemsFrom — 쪽마다 하나, 조각 계획을 들고', () => {
     expect(plain.pieces).toBeUndefined()
   })
 
-  it('기준 패스에서 못 본 이미지는 셀 근거가 없어 뺀다', () => {
+  it('leaves out images the base pass did not see', () => {
     expect(probeItemsFrom([A], SETTINGS, sizes, new Map())).toEqual([])
   })
 })
@@ -91,8 +89,8 @@ const lookup = (
   }
 }
 
-describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
-  it('조각 합이 충분히 작으면 조각으로, 아니면 W₀ 로 센다', () => {
+describe('tallyProbe: adds up by the same rules as the export', () => {
+  it('counts pieces when small enough, otherwise W₀', () => {
     const w: Encoded = { bytes: 500_000, mime: 'image/jpeg' }
     const small = tallyProbe(
       [item({ pieces: [{ targetLongEdge: 640, crop: rect }], densityGain: 1 })],
@@ -113,7 +111,7 @@ describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
     expect(tooClose).toMatchObject({ totalBytes: 500_000, cropped: 0 })
   })
 
-  it('조각이 하나라도 안 재졌으면 W₀ — export 의 복구와 같은 규칙, recovered 로 센다', () => {
+  it('W₀ when any piece was not measured, marked as recovered', () => {
     const w: Encoded = { bytes: 500_000, mime: 'image/jpeg' }
     const tally = tallyProbe(
       [
@@ -135,7 +133,7 @@ describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
     })
   })
 
-  it('손 안 대는 항목·캐시에 없는 항목·W₀ 가 원본보다 안 작은 항목은 원본으로 — 조각은 보지 않는다', () => {
+  it('counts the original for items left alone, not cached or not smaller as W₀', () => {
     const pieces = [{ targetLongEdge: 640, crop: rect }]
     expect(
       tallyProbe(
@@ -158,8 +156,7 @@ describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
     ).toMatchObject({ totalBytes: 3_000_000, cropped: 0 })
   })
 
-  it('원본을 그대로 두는 자리는 원본이 PDF 안에서 차지할 크기(original)로 — 못 쟀으면 원본 파일 크기', () => {
-    // 줄일 필요가 없는 것(skip)
+  it('an original left in place counts at its size in the PDF, or its file size when unmeasured', () => {
     expect(tallyProbe([item({ skip: true })], lookup(null, [], 1_100_000))).toMatchObject({
       totalBytes: 1_100_000,
       failed: 0
@@ -168,11 +165,9 @@ describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
       totalBytes: 3_000_000,
       failed: 0
     })
-    // 아주 작은 것은 재지 않는다 — 원본 크기 그대로
     expect(
       tallyProbe([item({ skip: true, originalBytes: KEEP_BYTES_FLOOR })], lookup(null, [], 1))
     ).toMatchObject({ totalBytes: KEEP_BYTES_FLOOR })
-    // 줄여도 안 작아지는 것
     const notSmaller: Encoded = { bytes: 3_000_000, mime: 'image/jpeg', sized: 2_000_000 }
     expect(tallyProbe([item()], lookup(notSmaller, [], 1_100_000))).toMatchObject({
       totalBytes: 1_100_000
@@ -182,13 +177,11 @@ describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
     })
   })
 
-  it('정하기는 우리 바이트(bytes)로, 더하기는 Figma 가 다시 인코딩한 크기(sized)로', () => {
-    // 줄인 것이 원본보다 작으니 쓴다 — 더하는 값은 sized
+  it("decides by our bytes and adds up Figma's re-encoded sizes", () => {
     const whole: Encoded = { bytes: 2_900_000, mime: 'image/jpeg', sized: 1_500_000 }
     expect(tallyProbe([item()], lookup(whole, [], 1_100_000))).toMatchObject({
       totalBytes: 1_500_000
     })
-    // 조각 채택도 bytes 끼리 비교(export 와 같다) — 더할 때는 조각의 sized
     const w: Encoded = { bytes: 500_000, mime: 'image/jpeg', sized: 480_000 }
     const piece: Encoded = { bytes: 300_000, mime: 'image/jpeg', sized: 250_000 }
     expect(
@@ -197,13 +190,12 @@ describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
         lookup(w, [piece])
       )
     ).toMatchObject({ totalBytes: 250_000, cropped: 1 })
-    // sized 가 없으면 bytes 그대로
     expect(tallyProbe([item()], lookup({ bytes: 700_000, mime: 'image/png' }, []))).toMatchObject({
       totalBytes: 700_000
     })
   })
 
-  it('같은 원본을 쪽마다 다르게 쓰면 쪽마다 따로 — 한 쪽은 조각, 한 쪽은 W₀', () => {
+  it('per page when one original is used differently: one in pieces, one W₀', () => {
     const w: Encoded = { bytes: 500_000, mime: 'image/jpeg' }
     const tally = tallyProbe(
       [item({ pieces: [{ targetLongEdge: 640, crop: rect }], densityGain: 1 }), item()],
@@ -217,7 +209,7 @@ describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
     })
   })
 
-  it('PNG 로 남긴 조각은 JPEG 몫에 넣지 않는다', () => {
+  it('a piece kept as PNG is not part of the JPEG share', () => {
     const w: Encoded = { bytes: 500_000, mime: 'image/png' }
     const tally = tallyProbe(
       [item({ pieces: [{ targetLongEdge: 640, crop: rect }], densityGain: 1 })],
@@ -227,22 +219,21 @@ describe('tallyProbe — export 와 같은 규칙으로 더한다', () => {
   })
 })
 
-describe('크롭이 예측에 들어가면 더 선명한 프로필이 목표에 든다', () => {
-  it('W₀ 로만 세면 기준에 머물지만, 조각으로 세면 위 칸이 목표 안이다', async () => {
+describe('a sharper profile fits once cropping is part of the prediction', () => {
+  it('counting W₀ stays at the base, counting pieces brings the rung above within target', async () => {
     const { chooseProfile, PROFILE_LADDER, BASELINE_INDEX } = await import('../src/lib/fitToSize')
     const fixed = 1_000_000
     const target = 1_700_000
     const sharper = PROFILE_LADDER[BASELINE_INDEX - 1]
     const baseline = PROFILE_LADDER[BASELINE_INDEX]
     const pieces = [{ targetLongEdge: 640, crop: rect }]
-    // 위 칸(더 선명)에서 W₀ 는 900K, 조각은 300K
     const w: Encoded = { bytes: 900_000, mime: 'image/jpeg' }
     const withCrops = tallyProbe(
       [item({ pieces, densityGain: 1 })],
       lookup(w, [{ bytes: 300_000, mime: 'image/jpeg' }])
     )
     const wholeOnly = tallyProbe([item()], lookup(w, []))
-    const baselineBytes = 600_000 // 기준 칸은 이미 목표 안
+    const baselineBytes = 600_000
 
     const chosenWith = chooseProfile(
       [{ profile: sharper, bytes: withCrops.totalBytes }],
@@ -263,16 +254,16 @@ describe('크롭이 예측에 들어가면 더 선명한 프로필이 목표에 
   })
 })
 
-describe('잘라 넣기 끄기', () => {
-  it('cropToVisible 이 꺼지면 예측 항목에 조각 계획이 없다 — 내보내기와 같은 눈', () => {
+describe('turning cropping off', () => {
+  it('no crop plan in the prediction when cropToVisible is off, like the export', () => {
     const [item] = probeItemsFrom([A], SETTINGS, sizes, seen, false)
     expect(item.pieces).toBeUndefined()
     expect(item.densityGain).toBeUndefined()
   })
 })
 
-describe('조각 관문은 사다리 칸마다 다르다 — 목표 용량 탐색이 더 선명한 칸을 걸러선 안 되는 이유', () => {
-  it('4096² 원본에 25% 창 여섯: 기준 칸(2048)은 픽셀 합 관문에 걸려 통째, 한 칸 위(2560)는 조각 계획', () => {
+describe('crop limits differ per rung, so the search must not skip sharper ones', () => {
+  it('4096² original with six 25% windows: whole at the base (2048), cropped one rung up (2560)', () => {
     const square = { big: { width: 4096, height: 4096 } }
     const seenBig = new Map([['big', { longEdge: 4096, bytes: 5_000_000 }]])
     const usages: ImageUsage[] = []
@@ -291,7 +282,7 @@ describe('조각 관문은 사다리 칸마다 다르다 — 목표 용량 탐�
   })
 })
 
-describe('같은 조각 계획이라도 채택은 칸마다 다르다 — 절감률 문턱(검토 재현, 실측 아님)', () => {
+describe('the same crop plan can be chosen on one rung and not another (saving threshold)', () => {
   const item = (target: number, pieceTarget: number): ImageProbeItem => ({
     imageHash: 'photo',
     targetLongEdge: target,
@@ -306,7 +297,7 @@ describe('같은 조각 계획이라도 채택은 칸마다 다르다 — 절감
     original: () => null
   })
 
-  it('기준: 전체본 1,000,000 · 조각 970,000(3%) → 전체본. 한 칸 위: 1,200,000 · 980,000(18%) → 조각 — 더 선명한데 더 작다', () => {
+  it('base: whole 1,000,000 against pieces 970,000 (3%) stays whole; one rung up 1,200,000 against 980,000 (18%) crops', () => {
     expect(tallyProbe([item(2048, 1024)], lookup(1_000_000, 970_000))).toMatchObject({
       totalBytes: 1_000_000,
       cropped: 0

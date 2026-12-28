@@ -25,29 +25,29 @@ function usage(
 }
 
 describe('targetFor', () => {
-  it('표시 크기의 multiplier 배', () => {
+  it('multiplier times the shown size', () => {
     expect(targetFor(usage('n', 'h', 1000, 700), SETTINGS)).toBe(1500)
   })
 
-  it('긴 변 기준이다', () => {
+  it('uses the long edge', () => {
     expect(targetFor(usage('n', 'h', 700, 1000), SETTINGS)).toBe(1500)
   })
 
-  it('maxEdge 를 넘지 않는다', () => {
+  it('never above maxEdge', () => {
     expect(targetFor(usage('n', 'h', 4000, 4000), SETTINGS)).toBe(1920)
   })
 
-  it('소수점은 올린다 (하한 위에서)', () => {
+  it('rounds up, above the minimum', () => {
     expect(targetFor(usage('n', 'h', 1001, 10), SETTINGS)).toBe(1502)
   })
 
-  it('multiplier 1 이고 하한보다 크면 표시 크기 그대로', () => {
+  it('the shown size at multiplier 1 when above the minimum', () => {
     expect(
       targetFor(usage('n', 'h', 1400, 400), { multiplier: 1, maxEdge: 3840, minEdge: 1024 })
     ).toBe(1400)
   })
 
-  it('작게 표시돼도 하한 아래로 줄이지 않는다 — 로고가 뭉개지지 않게', () => {
+  it('never below the minimum, so logos do not blur', () => {
     expect(targetFor(usage('n', 'h', 93, 31), SETTINGS)).toBe(SETTINGS.minEdge)
     expect(
       targetFor(usage('n', 'h', 600, 400), { multiplier: 1, maxEdge: 3840, minEdge: 1024 })
@@ -56,19 +56,19 @@ describe('targetFor', () => {
 })
 
 describe('isProcessable', () => {
-  it('TILE 은 건드리지 않는다', () => {
+  it('leaves TILE alone', () => {
     expect(isProcessable(usage('n', 'h', 600, 400, 'TILE'))).toBe(false)
     expect(isProcessable(usage('n', 'h', 600, 400, 'CROP'))).toBe(true)
     expect(isProcessable(usage('n', 'h', 600, 400, 'FIT'))).toBe(true)
   })
 
-  it('크기가 0 이면 건너뛴다', () => {
+  it('skips a size of 0', () => {
     expect(isProcessable(usage('n', 'h', 0, 0))).toBe(false)
   })
 })
 
 describe('planImageTargets', () => {
-  it('해시별로 묶는다', () => {
+  it('groups by hash', () => {
     const plans = planImageTargets(
       [usage('n1', 'hashA', 600, 400), usage('n2', 'hashB', 300, 200)],
       SETTINGS
@@ -76,7 +76,7 @@ describe('planImageTargets', () => {
     expect(plans).toHaveLength(2)
   })
 
-  it('같은 해시를 여러 노드가 쓰면 가장 큰 쪽에 맞춘다', () => {
+  it('several nodes with one hash follow the largest', () => {
     const plans = planImageTargets(
       [usage('small', 'hashA', 200, 100), usage('big', 'hashA', 1000, 500)],
       SETTINGS
@@ -86,7 +86,7 @@ describe('planImageTargets', () => {
     expect(plans[0].nodeIds.sort()).toEqual(['big', 'small'])
   })
 
-  it('같은 노드가 같은 이미지를 두 번 써도 nodeId 는 한 번만', () => {
+  it('one nodeId even when a node uses an image twice', () => {
     const plans = planImageTargets(
       [usage('n1', 'hashA', 100, 100), usage('n1', 'hashA', 100, 100)],
       SETTINGS
@@ -94,11 +94,11 @@ describe('planImageTargets', () => {
     expect(plans[0].nodeIds).toEqual(['n1'])
   })
 
-  it('TILE 만 있으면 계획이 없다', () => {
+  it('no plan with TILE only', () => {
     expect(planImageTargets([usage('n', 'h', 600, 400, 'TILE')], SETTINGS)).toEqual([])
   })
 
-  it('상한이 걸린 뒤에도 max 로 합쳐진다', () => {
+  it('still merged by max after the limit', () => {
     const plans = planImageTargets(
       [usage('a', 'h', 5000, 5000), usage('b', 'h', 100, 100)],
       SETTINGS
@@ -108,36 +108,36 @@ describe('planImageTargets', () => {
 })
 
 describe('shouldShrink', () => {
-  it('원본이 목표보다 크면 줄인다', () => {
+  it('shrinks an original larger than its target', () => {
     expect(shouldShrink(3000, 900)).toBe(true)
   })
 
-  it('원본이 목표 이하면 그대로 둔다 — 키우지 않는다', () => {
+  it('leaves an original at or under its target, never enlarging', () => {
     expect(shouldShrink(900, 900)).toBe(false)
     expect(shouldShrink(500, 900)).toBe(false)
   })
 })
 
 describe('scaledSize', () => {
-  it('비율을 지킨다', () => {
+  it('keeps the ratio', () => {
     expect(scaledSize(3000, 2000, 900)).toEqual({ width: 900, height: 600 })
   })
 
-  it('세로가 긴 이미지도 긴 변 기준', () => {
+  it('uses the long edge for tall images too', () => {
     expect(scaledSize(2000, 3000, 900)).toEqual({ width: 600, height: 900 })
   })
 
-  it('목표보다 작으면 그대로', () => {
+  it('unchanged when smaller than the target', () => {
     expect(scaledSize(400, 300, 900)).toEqual({ width: 400, height: 300 })
   })
 
-  it('아주 납작한 이미지도 최소 1px', () => {
+  it('at least 1px for a very flat image', () => {
     expect(scaledSize(10000, 3, 100).height).toBe(1)
   })
 })
 
 describe('keepsOriginal', () => {
-  it('처리 결과가 더 크면 원본을 쓴다', () => {
+  it('uses the original when the result is larger', () => {
     expect(keepsOriginal(1000, 1200)).toBe(true)
     expect(keepsOriginal(1000, 1000)).toBe(true)
     expect(keepsOriginal(1000, 800)).toBe(false)
@@ -145,7 +145,7 @@ describe('keepsOriginal', () => {
 })
 
 describe('transformScale', () => {
-  it('변환이 없으면 배율 1', () => {
+  it('scale 1 without a transform', () => {
     expect(
       transformScale([
         [1, 0, 0],
@@ -154,8 +154,7 @@ describe('transformScale', () => {
     ).toEqual({ x: 1, y: 1 })
   })
 
-  it('부모가 확대돼 있으면 그 배율이 잡힌다 — 실측 버그의 재현', () => {
-    // 3.6배로 깔린 그룹 안의 이미지: node.width 370 → 실제 1332
+  it('picks up the scale of an enlarged parent', () => {
     const scale = transformScale([
       [3.6, 0, 100],
       [0, 3.6, 200]
@@ -164,7 +163,7 @@ describe('transformScale', () => {
     expect(370 * scale.x).toBeCloseTo(1332, 6)
   })
 
-  it('축소도 잡는다', () => {
+  it('picks up a reduction too', () => {
     expect(
       transformScale([
         [0.5, 0, 0],
@@ -173,8 +172,7 @@ describe('transformScale', () => {
     ).toEqual({ x: 0.5, y: 0.25 })
   })
 
-  it('회전이 섞여 있어도 배율만 뽑는다', () => {
-    // 90도 회전 + 2배
+  it('extracts only the scale when rotated', () => {
     const scale = transformScale([
       [0, -2, 0],
       [2, 0, 0]
@@ -183,7 +181,7 @@ describe('transformScale', () => {
     expect(scale.y).toBeCloseTo(2, 6)
   })
 
-  it('x·y 배율이 다르면 각각 잡는다', () => {
+  it('reads different x and y scales', () => {
     const scale = transformScale([
       [2, 0, 0],
       [0, 3, 0]
@@ -193,44 +191,41 @@ describe('transformScale', () => {
 })
 
 describe('settleDelayMs', () => {
-  it('교체가 없으면 기다리지 않는다', () => {
+  it('does not wait without replacements', () => {
     expect(settleDelayMs(0)).toBe(0)
   })
 
-  it('장수에 비례해 늘어난다', () => {
+  it('grows with the number of images', () => {
     expect(settleDelayMs(1)).toBe(700)
     expect(settleDelayMs(7)).toBe(2500)
   })
 
-  it('상한이 있다 — 이미지가 많아도 무한정 기다리지 않는다', () => {
+  it('has a limit, however many images there are', () => {
     expect(settleDelayMs(100)).toBe(4000)
   })
 })
 
-describe('shouldShrink — 손댈지는 이미지마다 제 목표로', () => {
-  it('제 목표보다 크면 손댄다', () => {
+describe('shouldShrink: each image against its own target', () => {
+  it('touches it when larger than its target', () => {
     expect(shouldShrink(1920, 640)).toBe(true)
   })
 
-  it('제 목표 이하면 그대로 둔다', () => {
+  it('leaves it at or under its target', () => {
     expect(shouldShrink(600, 640)).toBe(false)
     expect(shouldShrink(640, 640)).toBe(false)
   })
 
-  // 하한은 이제 목표 안에 이미 들어 있다(targetFor 가 max 로 올린다) — 여기서 다시 안 본다
-  it('목표가 하한으로 올라온 뒤라면 그 이하는 그대로다', () => {
+  it('anything under a target raised to the minimum stays', () => {
     expect(shouldShrink(1000, 1024)).toBe(false)
     expect(shouldShrink(1600, 1024)).toBe(true)
   })
 
-  // 실측(2026-09-09): 1920pt 프레임 2× 에서 프레임 예산은 3840 이었다.
-  // 300pt 자리의 1920px 썸네일이 그 관문을 통과해 원본 그대로 실렸다.
-  it('작은 자리에 놓인 큰 그림이 더 이상 빠져나가지 않는다', () => {
-    const target = 640 // 300pt × 2배 = 600 → 하한 640
+  it('a large picture in a small place no longer slips through', () => {
+    const target = 640
     expect(shouldShrink(1920, target)).toBe(true)
   })
 
-  it('프레임이 커도 제 자리가 작으면 손댄다 — 프레임 예산과 무관하다', () => {
+  it('touches it when its place is small, whatever the frame size', () => {
     expect(shouldShrink(3000, 1200)).toBe(true)
   })
 })

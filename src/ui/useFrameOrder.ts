@@ -1,5 +1,3 @@
-// 페이지 순서와 제외. 선택이 바뀌면 손으로 잡은 것은 버린다 — 다른 프레임들의 순서다.
-
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
 
 import { sortItems } from '../lib/order'
@@ -7,18 +5,13 @@ import { FrameItem, SortMode } from '../lib/types'
 
 export type FrameOrder = {
   sortMode: SortMode
-  /** 기준을 뒤집었는가 — 기준과 방향은 따로 고른다 */
   reversed: boolean
-  /** 정렬·수동 순서를 적용한 전체 (제외된 것 포함) */
   ordered: FrameItem[]
-  /** 실제로 내보낼 것들, 순서대로 */
   visible: FrameItem[]
   excluded: FrameItem[]
-  /** 손으로 순서를 바꿨는가 — 체크리스트가 "순서 직접 정함" 이라고 말할 근거 */
   reordered: boolean
   sort: (mode: SortMode) => void
   flip: () => void
-  /** 손으로 옮긴 순서를 버리고 기준으로 되돌린다 */
   resetManual: () => void
   move: (id: string, direction: -1 | 1) => void
   reorder: (id: string, toIndex: number) => void
@@ -33,13 +26,11 @@ export function useFrameOrder(items: FrameItem[], selectionSerial: number): Fram
   const [excludedIds, setExcludedIds] = useState<string[]>([])
   const [manualOrder, setManualOrder] = useState<string[]>([])
 
-  // 썸네일이 늦게 와서 items 가 바뀌는 것은 선택 변경이 아니다 — 시리얼로만 되돌린다
   useEffect(() => {
     setManualOrder([])
     setExcludedIds([])
   }, [selectionSerial])
 
-  // 기본은 정렬 결과, 손으로 옮긴 뒤에는 그 순서를 따른다
   const ordered = useMemo(() => {
     const sorted = sortItems(items, sortMode, reversed)
     if (manualOrder.length === 0) return sorted

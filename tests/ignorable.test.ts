@@ -3,25 +3,27 @@ import { describe, expect, it } from 'vitest'
 import { isIgnorable, splitIgnorable, stripIgnorable } from '../src/lib/ignorable'
 import { codePointsOf, normalizeText } from '../src/lib/svgText'
 
-describe('ignorable — 폭 0 서식 문자', () => {
-  it('묶음문자·폭 0 공백·소프트 하이픈·BOM·변형 선택자는 무시하고, 보통 글자는 아니다', () => {
+describe('ignorable: zero-width characters', () => {
+  it('ignores word joiners, zero-width spaces, soft hyphens, BOM and variation selectors, not normal letters', () => {
     for (const code of [0x2060, 0x200b, 0x200d, 0x00ad, 0xfeff, 0xfe0f]) {
       expect(isIgnorable(code)).toBe(true)
     }
-    for (const code of ['가'.codePointAt(0) ?? 0, 0x20, 0x2013, 0x2028]) {
+    for (const code of ['\uac00'.codePointAt(0) ?? 0, 0x20, 0x2013, 0x2028]) {
       expect(isIgnorable(code)).toBe(false)
     }
   })
 
-  it('한글 줄바꿈용 묶음문자를 뺀다 — 보이는 결과는 같다', () => {
-    expect(stripIgnorable('10\u2060년\u2060차 엔\u2060지\u2060니\u2060어')).toBe('10년차 엔지니어')
+  it('removes word joiners used for line breaks, with the same visible result', () => {
+    expect(
+      stripIgnorable('10\u2060\ub144\u2060\ucc28 \uc5d4\u2060\uc9c0\u2060\ub2c8\u2060\uc5b4')
+    ).toBe('10\ub144\ucc28 \uc5d4\uc9c0\ub2c8\uc5b4')
   })
 
-  it('run 텍스트와 커버리지 검사 둘 다 묶음문자를 안 본다', () => {
-    expect(normalizeText('경\u2060력\u2060의')).toBe('경력의')
+  it('neither run text nor the coverage check sees word joiners', () => {
+    expect(normalizeText('\uacbd\u2060\ub825\u2060\uc758')).toBe('\uacbd\ub825\uc758')
     const points = codePointsOf([
       {
-        text: '경\u2060력',
+        text: '\uacbd\u2060\ub825',
         x: 0,
         y: 0,
         fontFamily: 'SUIT',
@@ -37,13 +39,13 @@ describe('ignorable — 폭 0 서식 문자', () => {
   })
 })
 
-describe('splitIgnorable — 자릿수는 남긴다', () => {
-  it('글자 앞의 묶음문자 수를 센다, 마지막 칸은 끝에 붙은 수', () => {
-    expect(splitIgnorable('스\u2060타\u2060\u2060트')).toEqual({
-      text: '스타트',
+describe('splitIgnorable: keeps their positions', () => {
+  it('counts joiners before each letter, the last slot for those at the end', () => {
+    expect(splitIgnorable('\uc2a4\u2060\ud0c0\u2060\u2060\ud2b8')).toEqual({
+      text: '\uc2a4\ud0c0\ud2b8',
       gaps: [0, 1, 2, 0]
     })
-    expect(splitIgnorable('\u2060가\u2060')).toEqual({ text: '가', gaps: [1, 1] })
+    expect(splitIgnorable('\u2060\uac00\u2060')).toEqual({ text: '\uac00', gaps: [1, 1] })
     expect(splitIgnorable('abc')).toEqual({ text: 'abc', gaps: [0, 0, 0, 0] })
   })
 })

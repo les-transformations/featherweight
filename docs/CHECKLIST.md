@@ -136,7 +136,7 @@ Options tab is the build you mean to ship.
       alternate glyph; a layer with Kerning turned off in Figma exports unkerned
 - [ ] A layer mixing two fonts (an arrow in another font) draws each run in its
       own font
-- [ ] Korean body text with word joiners (U+2060) exports as real text, and a
+- [ ] Body text with word joiners (U+2060) exports as real text, and a
       line's last word lands where Figma put it (letter-spacing counts joiners)
 - [ ] A layer containing an em dash or thin space the font lacks stays real
       text — only that character comes from Inter (Pretendard if it is CJK);
@@ -160,12 +160,12 @@ Options tab is the build you mean to ship.
       status cards, font rows, reason rows, links, and the library buttons
       ("Delete saved copy", "Select a different file…"). Nothing that does
       nothing shows one
-- [ ] Nothing is clipped — Hangul ascenders/descenders and Latin g/j/y tails;
+- [ ] Nothing is clipped — ascenders, descenders and g/j/y tails;
       English detail lines wrap instead of being cut; long names end in "…"
 
 ## Language & platform
 
-- [ ] Figma app language Korean → Korean UI; English → English UI
+- [ ] The plugin is in English, whatever the app language
 - [ ] On Windows: font paths show `C:\Windows\Fonts` and `%LOCALAPPDATA%\...`,
       and the guidance mentions the file name field (**no ⌘⇧G**)
 - [ ] On macOS: `~/Library/Fonts` and `/Library/Fonts`, guidance mentions ⌘⇧G
@@ -191,7 +191,7 @@ for a document with nothing to outline; `report=1` for the result card).
       the PDF, and `pdffonts` lists both weights as embedded subsets
 - [ ] A layer with two solid colours and a coloured link mid-sentence exports as
       real text, each part in its own colour, and the link opens from its own words
-- [ ] `pdftotext` output matches the Figma text, Hangul included
+- [ ] `pdftotext` output matches the Figma text
 - [ ] Underlined text exports as real text with its underline where Figma draws it,
       including the gaps around descenders when Skip ink is on
 - [ ] Strikethrough and customised underlines stay as outlines, and the report
@@ -409,6 +409,6 @@ pdffonts out.pdf                  # Type 3 count should match the outline count
 
 - [ ] No paragraph appears twice — once garbled, once whole. That means glyphs
       were hidden but not removed, and a parser reads both
-- [ ] The name/heading line is intact (not "장장원석A AI")
+- [ ] The name/heading line is intact (no doubled or mixed-in letters)
 - [ ] "Check what a parser reads" in the report matches what `pdftotext` prints
 - [ ] With every font embedded, `pdffonts` shows no Type 3 at all

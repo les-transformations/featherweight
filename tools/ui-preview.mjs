@@ -1,14 +1,3 @@
-// UI 를 브라우저에서 띄워 본다. Figma 를 열지 않고 레이아웃을 확인하려는 용도다.
-//
-//   npm run ui:preview        → http://localhost:9138
-//
-// Figma 플러그인 UI 는 iframe 안에서 돌고 `window.parent` 로 메시지를 보낸다.
-// 그래서 여기서도 iframe 에 넣고, 바깥 페이지가 메인 스레드 흉내를 낸다.
-// (iframe 없이 띄우면 UI 가 자기 자신에게 메시지를 보내 예외가 난다)
-//
-// 색은 Figma 가 주입하는 CSS 변수에 의존한다. 대표값만 흉내 낸다 — 픽셀 색이 아니라
-// 정렬·넘침을 보는 도구다.
-
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -17,7 +6,6 @@ import { fileURLToPath } from 'node:url'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const PORT = Number(process.env.FEATHERWEIGHT_UI_PORT ?? process.env.SHEAF_UI_PORT ?? 9138)
 
-// 라이트 값은 Figma 플러그인 문서(css-variables)의 Figma Design Light 표 그대로다
 const FIGMA_VARS = `
 :root {
   color-scheme: light;
@@ -47,7 +35,6 @@ const FIGMA_VARS = `
 body { margin: 0; background: var(--figma-color-bg); }
 `
 
-// 다크 대푯값 — 픽셀 색이 아니라 정렬·대비를 보는 용도다
 const FIGMA_VARS_DARK = `
 :root {
   color-scheme: dark;
@@ -68,7 +55,6 @@ const FIGMA_VARS_DARK = `
   --figma-color-bg-warning-secondary: #5c4917;
   --figma-color-text-warning: #f3c11b;
   --figma-color-text-danger: #ff8a80;
-  /* 아래는 문서에 다크 값이 없어 근사값이다 — 실제 색은 Figma 안에서 본다 */
   --figma-color-text-brand: #7cc4f8;
   --figma-color-icon-brand: #7cc4f8;
   --figma-color-border-brand: #7cc4f8;
@@ -81,7 +67,6 @@ const FIGMA_VARS_DARK = `
 body { margin: 0; background: var(--figma-color-bg); }
 `
 
-/** 메인 스레드가 보내는 메시지를 흉내 낸다. UI 가 듣는 이름만 보낸다. */
 const FIXTURE = {
   settings: {
     version: 1,
@@ -175,7 +160,6 @@ const FIXTURE = {
       nodeIds: ['t1', 't4', 't5']
     }
   ],
-  // 선택 시점에 메인이 미리 본 것 — 체크리스트 재료. 프레임별 이미지 사용은 아래 imagesFor 가 준다.
   preflight: {
     imageEdges: {
       cover: 3000,
@@ -195,7 +179,6 @@ const FIXTURE = {
       { nodeId: 't3', name: 'Badge', reason: { code: 'reject.nonSolidFill' } }
     ]
   },
-  // ?report=1 — 내보낸 직후의 결과 카드
   report: {
     fileName: 'portfolio_20260902143012.pdf',
     byteLength: 4404019,
@@ -219,10 +202,10 @@ const FIXTURE = {
     outlines: { fonts: 2, vectorBytes: 183000 },
     images: { count: 10, bytes: 3040000 },
     extractable: [
-      '장원석',
-      '프로덕트 디자이너',
-      '2019 – 현재 · 스타트업 A',
-      '사용자 리서치와 디자인 시스템을 맡았습니다.'
+      'Learner Handbook',
+      'Professional Graduate Certificate in Teaching',
+      'Course Duration and Mode of Delivery',
+      'Look through every page before you share it.'
     ]
   },
   storedFonts: [
@@ -250,37 +233,23 @@ const FIXTURE = {
 }
 
 function page(uiScript, query) {
-  // ?bare=1&screen=settings&w=400&h=560 — 스크린샷 자동화용: 컨트롤 바 없이 UI 만 꽉 채운다
   const bare = query.get('bare') === '1'
   const screen = query.get('screen') ?? ''
-  // ?family=Nexa — 폰트 패밀리 상세를 바로 연다 (캡처 자동화용)
   const family = query.get('family') ?? ''
-  // ?sub=storage — 하위 페이지를 바로 연다 (캡처 자동화용)
   const sub = query.get('sub') ?? ''
   const lang = query.get('lang') ?? ''
   const dark = query.get('theme') === 'dark'
   const platform = query.get('platform') ?? ''
   const frames = query.get('frames')
   const allFontsReady = query.get('fonts') === 'ready'
-  // ?fonts=badfile — 카탈로그 밖 서체 자리에 가변 폰트 파일이 들어 있는 상태 (옛 버전이 받아 준 경우)
   const badFile = query.get('fonts') === 'badfile'
   const fitToSize = query.get('fit') === '1'
-  // ?text=clean — 아웃라인 처리될 텍스트가 없는 상태
   const textClean = query.get('text') === 'clean'
-  // ?report=1 — 내보낸 직후 결과 카드가 떠 있는 상태
   const withReport = query.get('report') === '1'
-  // ?wide=1 — 1920×1080 장표. 상한이 배율을 누르는 경우(크기 그림)를 본다
   const wide = query.get('wide') === '1'
-  // ?editor=slides — Slides 문구(슬라이드 N장)로 본다. wide 도 같이 켠다
   const editor = query.get('editor') === 'slides' ? 'slides' : 'figma'
   const edge = Number(query.get('edge') ?? 0) || null
-  // ?images=none — 이미지가 하나도 없는 문서 / ?images=unsized — 있지만 원본 크기를 아직 못 읽은 상태.
-  // 이미지 탭의 그림 상자가 두 경우에 다르게 굴어야 해서(없으면 상자도 없고, 읽는 중이면 자리를 잡는다)
-  // 캡처로 확인할 방법이 필요하다
   const images = query.get('images') ?? ''
-  // ?measure=.a,.b — 선택자들의 실제 상자를 재서 <title> 로 뱉는다. --dump-dom 으로 읽는다.
-  // Text 컴포넌트가 제 상자를 9px 줄이는 탓에 여백이 눈에 보이는 것과 다른 일이 반복됐다 —
-  // 스크린샷을 눈으로 재는 것보다 이쪽이 정확하다
   const measure = query.get('measure') ?? ''
   const width = Number(query.get('w') ?? 400)
   const height = Number(query.get('h') ?? 560)
@@ -295,9 +264,9 @@ function page(uiScript, query) {
 <body>
   <div class="bar">
     <strong>Featherweight UI preview</strong>
-    <label>폭 <input id="w" type="number" value="400" style="width:64px"></label>
-    <label>높이 <input id="h" type="number" value="560" style="width:64px"></label>
-    <button id="apply">적용</button>
+    <label>Width <input id="w" type="number" value="400" style="width:64px"></label>
+    <label>Height <input id="h" type="number" value="560" style="width:64px"></label>
+    <button id="apply">Apply</button>
     <span id="note"></span>
   </div>
   <iframe class="frame" id="ui" width="${width}" height="${height}"></iframe>
@@ -334,7 +303,6 @@ iframe.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>' + VAR
   ('${lang}' ? 'Object.defineProperty(navigator,"language",{get:()=>"${lang}"});' : '') +
   UI_SCRIPT + '<\\/script></body></html>'
 
-// ?measure — 렌더가 끝난 뒤 상자를 재서 제목에 싣는다. srcdoc 은 부모와 같은 출처라 들여다볼 수 있다
 if (MEASURE) {
   setTimeout(() => {
     const doc = iframe.contentDocument
@@ -344,20 +312,17 @@ if (MEASURE) {
       if (sel === '') continue
       doc.querySelectorAll(sel).forEach((el, i) => {
         const r = el.getBoundingClientRect()
-        // 글자가 실제로 어디 앉는지 — Range 는 조상의 transform 까지 반영한 진짜 줄상자를 준다.
-        // 상자만 재면 Text 의 translateY(4px) 를 놓쳐서 대칭인 줄 알고 넘어간다
         const range = doc.createRange()
         range.selectNodeContents(el)
         const t = range.getBoundingClientRect()
         out.push(sel + '#' + i + ' box=' + r.top.toFixed(1) + '~' + r.bottom.toFixed(1) +
-          ' 글자=' + t.top.toFixed(1) + '~' + t.bottom.toFixed(1))
+          ' text=' + t.top.toFixed(1) + '~' + t.bottom.toFixed(1))
       })
     }
-    document.title = 'MEASURE ' + (out.length === 0 ? '(없음)' : out.join(' | '))
+    document.title = 'MEASURE ' + (out.length === 0 ? '(none)' : out.join(' | '))
   }, 800)
 }
 
-// UI 가 보낸 메시지에 메인 스레드처럼 답한다
 window.addEventListener('message', (event) => {
   const message = event.data && event.data.pluginMessage
   if (!Array.isArray(message)) return
@@ -365,9 +330,7 @@ window.addEventListener('message', (event) => {
   document.getElementById('note').textContent = 'UI → main: ' + name
 
   if (name === 'ui:ready') {
-    // ?fit=1 — 목표 용량 모드로 열어 본다
     send('settings', { ...FIXTURE.settings, fitToSize: FIT_TO_SIZE, ...(EDGE ? { maxEdge: EDGE } : {}) })
-    // ?frames=N 으로 목록 크기를 바꾼다 (0 = 빈 상태)
     const baseSelection = FRAME_COUNT === null
       ? FIXTURE.selection
       : Array.from({ length: FRAME_COUNT }, (_, i) => ({
@@ -380,8 +343,6 @@ window.addEventListener('message', (event) => {
       : baseSelection
     send('editor', EDITOR)
     send('selection', selection)
-    // 썸네일 — 캔버스로 종이 같은 그림을 그려 실제 바이트로 보낸다.
-    // 회색 상자만 나오면 페이지 띠나 결과 카드의 배치를 판단할 수 없다.
     void Promise.all(selection.map((frame, i) => fakeThumb(frame, i))).then((thumbs) => {
       send('frames:thumbs', thumbs.filter((row) => row !== null))
     })
@@ -389,7 +350,6 @@ window.addEventListener('message', (event) => {
       'frames:meta',
       selection.map((f) => ({ id: f.id, imageCount: f.imageCount, textCount: f.textCount }))
     )
-    // ?fonts=ready — 카탈로그 밖 서체를 빼고 전부 준비된 상태로 (마케팅 캡처용)
     send('fonts', ALL_FONTS_READY ? FIXTURE.fonts.filter((f) => f.family !== 'Nexa') : FIXTURE.fonts)
     send(
       'fonts:stored',
@@ -416,7 +376,6 @@ window.addEventListener('message', (event) => {
           ]
         : FIXTURE.storedFonts
     )
-    // 체크리스트 재료는 목록 뒤에 따로 온다 — 실제 메인과 같은 순서
     send('preflight', {
       frames: selection.map((frame, i) => ({
         id: frame.id,
@@ -433,7 +392,6 @@ window.addEventListener('message', (event) => {
   }
 })
 
-/** 프레임 하나의 가짜 썸네일 PNG 바이트 */
 async function fakeThumb(frame, index) {
   const long = 160
   const ratio = frame.width / frame.height
@@ -464,15 +422,12 @@ function send(name, ...args) {
   iframe.contentWindow.postMessage({ pluginMessage: [name, ...args] }, '*')
 }
 
-/** 픽스처 프레임 i 가 쓰는 이미지들 — 표지는 큰 사진+로고, 프로젝트 장은 스크린샷 넷+아이콘 넷.
-    레이어 이름은 화면 언어를 따른다 — 영문 캡처(마케팅 보드)에 한글 이름이 섞이면 안 된다 */
 function imagesFor(i) {
   const use = (hash, name, width, height, visible = 1) => ({ nodeId: 'n-' + hash, imageHash: hash, name, width, height, scaleMode: 'FILL', visible })
-  const ko = LANG.toLowerCase().startsWith('ko')
-  const cover = ko ? '\ud45c\uc9c0 \ubc30\uacbd' : 'Cover photo'
-  const logo = ko ? '\ub85c\uace0' : 'Logo'
-  const shot = ko ? '\ud654\uba74 \ucea1\ucc98 0' : 'Screenshot 0'
-  const icon = ko ? '\uc544\uc774\ucf58 0' : 'Icon 0'
+  const cover = 'Cover photo'
+  const logo = 'Logo'
+  const shot = 'Screenshot 0'
+  const icon = 'Icon 0'
   switch (i % 3) {
     case 0: return [use('cover', cover, 1280, 853, 0.47), use('logo', logo, 120, 40)]
     case 1: return [use('logo', logo, 120, 40)]
@@ -499,10 +454,10 @@ const server = createServer(async (request, response) => {
     response.end(page(uiScript, url.searchParams))
   } catch {
     response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
-    response.end('build/ui.js 가 없다. `npm run build` 를 먼저 돌려라.')
+    response.end('build/ui.js is missing. Run `npm run build` first.')
   }
 })
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`UI 미리보기: http://localhost:${PORT}`)
+  console.log(`UI preview: http://localhost:${PORT}`)
 })

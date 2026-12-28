@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { setLocale } from '../src/lib/i18n'
 import { fontKey } from '../src/lib/fontInventory'
 import { FontUsage, StoredFont } from '../src/lib/types'
 import { FoundFont, ScanResult } from '../src/ui/fontFolder'
@@ -53,7 +52,6 @@ function scan(entries: Array<[FontUsage, FoundFont]>, extra: Partial<ScanResult>
   }
 }
 
-/** 통과시키는 검사 + 기록하는 저장 */
 function deps(overrides: Partial<SaveDeps> = {}): SaveDeps & { sent: string[] } {
   const sent: string[] = []
   return {
@@ -72,7 +70,7 @@ function deps(overrides: Partial<SaveDeps> = {}): SaveDeps & { sent: string[] } 
 }
 
 describe('saveFoundFonts', () => {
-  it('저장 응답이 ok 일 때만 센다 — 응답 순서대로 한도 목록에 넣는다', async () => {
+  it('counts only saves that answer ok, in the order of the answers', async () => {
     const a = usage('A', 'Regular')
     const b = usage('B', 'Regular')
     const d = deps()
@@ -91,7 +89,7 @@ describe('saveFoundFonts', () => {
     expect(d.sent).toEqual([fontKey(a), fontKey(b)])
   })
 
-  it('메인이 실패를 돌려주면 실패로 세고 사유를 남긴다', async () => {
+  it('counts a failure from main and keeps the reason', async () => {
     const a = usage('A', 'Regular')
     const d = deps({ save: async () => ({ ok: false, error: 'quota exceeded' }) })
     const outcome = await saveFoundFonts(scan([[a, found('a.ttf')]]), [a], [], d)
@@ -101,7 +99,6 @@ describe('saveFoundFonts', () => {
       alternatives: 0,
       lastError: 'quota exceeded'
     })
-    // 압축본은 남긴다 — 공간을 비운 뒤 다시 스캔 없이 넣으려고
     expect(outcome.failures.get(fontKey(a))).toMatchObject({
       fileName: 'a.ttf',
       error: 'quota exceeded',
@@ -110,8 +107,7 @@ describe('saveFoundFonts', () => {
     expect(outcome.failures.get(fontKey(a))?.request?.bytes).toEqual(new Uint8Array([1, 2, 3]))
   })
 
-  it('응답이 없으면(타임아웃) 성공으로 세지 않는다', async () => {
-    setLocale('en')
+  it('no answer (timeout) is not a success', async () => {
     const a = usage('A', 'Regular')
     const d = deps({ save: async () => undefined })
     const outcome = await saveFoundFonts(scan([[a, found('a.ttf')]]), [a], [], d)
@@ -121,7 +117,7 @@ describe('saveFoundFonts', () => {
     expect(outcome.failures.get(fontKey(a))?.request).toBeDefined()
   })
 
-  it('검사에서 막힌 파일(한도·형식)은 저장을 보내지 않고, 공간 부족은 압축본과 함께 남긴다', async () => {
+  it('does not send files that fail the check, and keeps the compressed copy when space is short', async () => {
     const a = usage('A', 'Regular')
     const b = usage('B', 'Regular')
     const d = deps({
@@ -156,7 +152,7 @@ describe('saveFoundFonts', () => {
     expect(d.sent).toEqual([fontKey(b)])
   })
 
-  it('못 찾은 폰트는 건너뛴다', async () => {
+  it('skips fonts that were not found', async () => {
     const a = usage('A', 'Regular')
     const d = deps()
     const outcome = await saveFoundFonts(scan([]), [a], [], d)
@@ -166,8 +162,7 @@ describe('saveFoundFonts', () => {
 })
 
 describe('scanDetailLines', () => {
-  it('이유별 집계를 구분자 없이 한 줄씩 — 결과 상자가 줄로 보여 준다', () => {
-    setLocale('en')
+  it('totals per reason, one line each', () => {
     const result = scan([], {
       reasons: new Map([
         [fontKey(usage('A', 'Bold')), 'style-missing'],
@@ -195,8 +190,7 @@ describe('scanDetailLines', () => {
 })
 
 describe('scanSummary', () => {
-  it('넣은 수를 먼저, 못 넣은 것은 이유별로', () => {
-    setLocale('en')
+  it('added count first, then the reasons for the rest', () => {
     const result = scan([], {
       reasons: new Map([
         [fontKey(usage('A', 'Bold')), 'style-missing'],
@@ -221,8 +215,7 @@ describe('scanSummary', () => {
     expect(text).not.toContain('incomplete')
   })
 
-  it('읽지 못한 파일·face·상한이 있으면 "없음" 대신 검사 미완료로 말한다', () => {
-    setLocale('en')
+  it('says "not fully checked" instead of "missing" after unread files, faces or limits', () => {
     const result = scan([], {
       reasons: new Map([[fontKey(usage('C', 'Regular')), 'unchecked']]),
       unreadable: 2,

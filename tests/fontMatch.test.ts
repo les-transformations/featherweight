@@ -23,12 +23,12 @@ const AVAILABLE = [
 ]
 
 describe('matchFont', () => {
-  it('family + style 이 정확히 맞으면 통과', () => {
+  it('passes when family and style match exactly', () => {
     const result = matchFont({ family: 'Pretendard Variable', style: 'Bold' }, AVAILABLE)
     expect(result.ok).toBe(true)
   })
 
-  it('weight 를 근사 매칭하지 않는다 — Bold 를 SemiBold 로 그리면 안 된다', () => {
+  it('never approximates the weight: Bold must not be drawn as SemiBold', () => {
     const result = matchFont({ family: 'Pretendard Variable', style: 'SemiBold' }, AVAILABLE)
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -37,19 +37,19 @@ describe('matchFont', () => {
     }
   })
 
-  it('family 가 없으면 no-file', () => {
+  it('no-file when the family is missing', () => {
     const result = matchFont({ family: 'Noto Sans KR', style: 'Regular' }, AVAILABLE)
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.kind).toBe('no-file')
   })
 
-  it('보관된 폰트가 없으면 실패', () => {
+  it('fails when no fonts are stored', () => {
     expect(matchFont({ family: 'Any', style: 'Regular' }, []).ok).toBe(false)
   })
 })
 
 describe('unmatchedRefs', () => {
-  it('파일이 없는 것만, 중복 없이 돌려준다', () => {
+  it('returns only fonts without a file, without duplicates', () => {
     const missing = unmatchedRefs(
       [
         { family: 'Pretendard Variable', style: 'Regular' },
@@ -61,7 +61,7 @@ describe('unmatchedRefs', () => {
     expect(missing).toEqual([{ family: 'Pretendard Variable', style: 'SemiBold' }])
   })
 
-  it('전부 있으면 빈 배열', () => {
+  it('empty when all are present', () => {
     expect(unmatchedRefs([{ family: 'Pretendard Variable', style: 'Bold' }], AVAILABLE)).toEqual([])
   })
 })

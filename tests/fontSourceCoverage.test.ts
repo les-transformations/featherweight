@@ -1,11 +1,6 @@
-// 사전 검증(checkCoverage)이 그리는 쪽과 같은 문을 지나는가.
-//
-// 통과시켜 놓고 임베드에서 거절하면 글자를 숨긴 뒤 그릴 수 없어, 내용 누락 방지 장치가 PDF 저장을
-// 통째로 막는다 — 정상적인 아웃라인 대체가 되어야 한다 (2026-09-08 재현).
 import { describe, expect, it, vi } from 'vitest'
 
 type FakeFont = {
-  /** 이 폰트가 가진 글자 */
   glyphs: string
   embedding?: 'installable' | 'editable' | 'preview' | 'restricted' | 'bitmap-only'
 }
@@ -65,8 +60,8 @@ function install(family: string, font: FakeFont): StoredFont {
 
 const points = [...'Hi'].map((c) => c.codePointAt(0) ?? 0)
 
-describe('checkCoverage — 임베드 허용 플래그', () => {
-  it('임베드를 금지한 폰트는 검증에서 막는다 — 그리는 쪽과 같은 규칙', async () => {
+describe('checkCoverage: embedding permission flag', () => {
+  it('blocks fonts that forbid embedding, like the drawing side', async () => {
     resetFontCache()
     const font = install('Corp', { glyphs: 'Hi', embedding: 'restricted' })
     const result = await checkCoverage({ family: 'Corp', style: 'Regular' }, points, [font])
@@ -74,7 +69,7 @@ describe('checkCoverage — 임베드 허용 플래그', () => {
     if (!result.ok) expect(result.reason.code).toBe('fontFile.restricted')
   })
 
-  it('비트맵 전용도 막는다', async () => {
+  it('blocks bitmap-only fonts', async () => {
     resetFontCache()
     const font = install('Bitmap', { glyphs: 'Hi', embedding: 'bitmap-only' })
     const result = await checkCoverage({ family: 'Bitmap', style: 'Regular' }, points, [font])
@@ -82,7 +77,7 @@ describe('checkCoverage — 임베드 허용 플래그', () => {
     if (!result.ok) expect(result.reason.code).toBe('fontFile.bitmapOnly')
   })
 
-  it('Preview & Print·Editable·Installable·플래그 없음은 통과한다', async () => {
+  it('passes Preview & Print, Editable, Installable and no flag', async () => {
     for (const embedding of ['preview', 'editable', 'installable', undefined] as const) {
       resetFontCache()
       const font = install(`Ok-${embedding ?? 'none'}`, { glyphs: 'Hi', embedding })

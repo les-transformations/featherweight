@@ -1,19 +1,3 @@
-// 배포용 zip 을 만든다. 받는 쪽에 Node·npm·레포가 없어도 된다.
-//
-//   npm run package
-//
-// 안에 든 것
-//   manifest.json      Figma 가 import 하는 파일
-//   build/main.js      플러그인 본체
-//   build/ui.js        플러그인 iframe
-//   INSTALL.md         설치 방법
-//
-// 폰트는 넣지 않는다. 공개 폰트는 플러그인이 내보낼 때 CDN 에서 받고,
-// 그 외 서체만 사용자가 UI 에서 넣는다. (src/lib/fontCatalog.ts)
-//
-// 압축은 tools/zip.mjs 로 직접 한다 — 윈도우에는 `zip` 명령이 없다.
-// 만들어진 zip 은 어느 OS 에서도 풀어서 그대로 import 하면 된다.
-
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,7 +18,7 @@ async function exists(path) {
 
 const manifestPath = join(ROOT, 'manifest.json')
 if (!(await exists(manifestPath)) || !(await exists(join(ROOT, 'build')))) {
-  console.error('빌드 결과가 없다. `npm run build` 를 먼저 돌려라.')
+  console.error('No build found. Run `npm run build` first.')
   process.exit(1)
 }
 
@@ -46,7 +30,6 @@ await rm(stage, { recursive: true, force: true })
 await mkdir(stage, { recursive: true })
 await cp(manifestPath, join(stage, 'manifest.json'))
 await cp(join(ROOT, 'LICENSE'), join(stage, 'LICENSE'))
-// build/에는 독립 실험 플러그인이 남을 수 있다. 저장소에는 보존하되 배포물에는 런타임만 담는다.
 await mkdir(join(stage, 'build'), { recursive: true })
 await Promise.all(
   ['main.js', 'ui.js'].map((file) => cp(join(ROOT, 'build', file), join(stage, 'build', file)))
@@ -97,4 +80,4 @@ await zipDirectory(stage, zipPath, stem)
 
 const size = (await stat(zipPath)).size
 console.log(`${zipPath}  ${size.toLocaleString()} bytes`)
-console.log('압축을 풀고 manifest.json 을 import 하면 됩니다')
+console.log('Unzip it and import manifest.json in Figma')

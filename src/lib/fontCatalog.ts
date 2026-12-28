@@ -1,49 +1,12 @@
-// Figma 가 부르는 폰트 이름 → 받아올 수 있는 폰트 파일 주소.
-// Figma·DOM 의존 금지.
-//
-// 플러그인 API 는 폰트 바이너리를 주지 않는다(설치된 폰트도 못 읽는다). 그래서 파일을
-// 어딘가에서 구해야 하고, 방법은 셋뿐이다 — 네트워크, 사용자 업로드, 번들.
-// 공개 폰트는 네트워크가 맞다. 번들에 굽면 플러그인이 몇 MB 씩 무거워지고,
-// 사용자에게 매번 파일을 고르게 하는 건 플러그인이 할 짓이 아니다.
-//
-// 전부 SIL OFL 1.1 이고 jsDelivr 가 CORS 와 immutable 캐시로 내보낸다. npm 은 버전,
-// GitHub 은 태그·커밋에 고정해서 같은 주소가 언제나 같은 바이트를 준다.
-//
-// static 만 넣는다 — variable 은 fontkit 서브셋이 불안정하고 pdf-lib 이 축을 못 고른다.
-// OTF(CFF) 는 2.2 까지 막았지만(어댑터가 CFF 표시를 빠뜨려 뷰어가 형식 불일치를 냈다)
-// 고친 뒤로는 받는다 — Inter 3.19 가 CFF 다 (lib/fontFile 참고).
-//
-// 여기 있는 모든 주소는 `npm run verify:catalog` 가 실제로 받아서 확인한다 —
-// 윤곽(glyf/CFF)이 있는지, static 인지, 한글이 있는지, weight 가 맞는지. 항목을 추가하면 돌려라.
-//
-// 넣고 싶어도 못 넣은 것 (배포처에 static TTF 가 없다):
-//   - Noto Sans KR · Noto Serif KR — google/fonts 에 variable 만 남았다
-//   - SUIT — 저장소가 woff2 만 배포한다
-//   - NanumSquare 계열 — 공식 배포가 zip 뿐이라 파일 단위 주소가 없다
-
 import { normalizeName, staticFamily } from './fontFolder'
 import { FontRef } from './types'
 
-/**
- * 폰트를 어디서 받아오는가. URL 문자열 안에 녹아 있던 출처를 데이터로 끌어냈다.
- *
- * 왜 필요한가: 배포처마다 신뢰도와 수명이 다르다. 원저작자가 직접 내는 곳(first-party)과
- * 남이 다시 포장한 곳(repackaged)은 사라질 확률이 다르고, 하나가 죽으면 어느 폰트가
- * 같이 죽는지 알아야 한다. verify:catalog 가 출처별로 묶어 보고하는 근거이기도 하다.
- *
- * 사용자에게 켜고 끄는 스위치는 두지 않는다 — 출처가 넷뿐이고 전부 공개 OSS 이며,
- * 최악이 "못 받아서 아웃라인으로 나감" 이라 토글로 얻을 게 없다. 정책으로 처리한다:
- * 같은 서체가 양쪽에 있으면 first-party 를 쓴다.
- */
 export type SourceId = 'pretendard' | 'pretendard-jp' | 'google-fonts' | 'spoqa' | 'expo' | 'inter'
 
 export type FontSource = {
   id: SourceId
-  /** 폰트 탭·리포트에 그대로 보이는 이름 */
   label: string
-  /** 원본 프로젝트 */
   upstream: string
-  /** 원저작자가 직접 내는가, 남이 다시 포장했는가 */
   kind: 'first-party' | 'repackaged'
 }
 
@@ -73,15 +36,12 @@ export const SOURCES: Record<SourceId, FontSource> = {
     kind: 'first-party'
   },
   expo: {
-    // google/fonts 가 인기 서체를 전부 variable 전용으로 옮겨서, static TTF 를 받을 곳이
-    // 여기밖에 없다. 폰트 파일은 업스트림 원본 그대로고 OFL 고지도 파일 안에 들어 있다.
     id: 'expo',
     label: 'Expo Google Fonts',
     upstream: 'github.com/expo/google-fonts',
     kind: 'repackaged'
   },
   inter: {
-    // Figma 가 내장한 것과 같은 판(3.19)을 원저작자 저장소의 태그에서 받는다 (INTER_GROUP 참고)
     id: 'inter',
     label: 'Inter',
     upstream: 'github.com/rsms/inter',
@@ -93,20 +53,15 @@ export type CatalogEntry = FontRef & {
   weight: number
   italic: boolean
   url: string
-  /** 라이선스 표기 — 리포트·문서에 쓴다 */
   license: string
   source: SourceId
-  /** 한글을 덮는가. 검증에서 어떤 글리프를 요구할지 정한다. */
   hangul: boolean
-  /** 고정해 둔 판("3.19") — 폰트 화면에 보인다. 없으면 배포처 커밋에 고정된 것 */
   build?: string
-  /** Figma 가 내장한 것과 같은 판인가 — 폭·굵기가 화면과 같다고 말할 수 있는 근거 */
   figmaBundled?: true
 }
 
 const OFL = 'SIL Open Font License 1.1'
 
-// 고정 지점. 올릴 때는 verify:catalog 를 다시 돌린다.
 const PRETENDARD_VERSION = '1.3.9'
 const GOOGLE_FONTS =
   'https://cdn.jsdelivr.net/gh/google/fonts@3b1480ea4b6e15fed70a42f4cb29216476a044ed'
@@ -131,13 +86,7 @@ const REGULAR_ONLY: Weighted[] = [{ style: 'Regular', weight: 400 }]
 
 type FamilyGroup = {
   source: SourceId
-  /** 생략하면 한글 서체로 본다 — 기존 항목이 전부 한글이라 그쪽을 기본으로 둔다 */
   latinOnly?: true
-  /**
-   * Figma 가 이 서체를 부를 수 있는 이름 전부. variable 을 설치하면 "… Variable",
-   * 파일 내부 이름표가 붙었으면 "NanumGothic", 한글 배포판이면 "나눔고딕" 이 온다.
-   * 전부 같은 배포처의 같은 서체다 — 다른 서체를 별칭으로 잇지 않는다.
-   */
   families: string[]
   styles: Weighted[]
   file: (style: string) => string
@@ -157,7 +106,6 @@ const GROUPS: FamilyGroup[] = [
     license: `Pretendard · ${OFL}`
   },
   {
-    // npm 패키지는 150MB 를 넘어 jsDelivr 가 거부한다 — GitHub 태그로 받는다
     source: 'pretendard-jp',
     families: ['Pretendard JP', 'Pretendard JP Variable'],
     styles: WEIGHTS_9,
@@ -168,7 +116,7 @@ const GROUPS: FamilyGroup[] = [
   },
   {
     source: 'google-fonts',
-    families: ['Nanum Gothic', 'NanumGothic', '나눔고딕'],
+    families: ['Nanum Gothic', 'NanumGothic'],
     styles: [
       { style: 'Regular', weight: 400 },
       { style: 'Bold', weight: 700 },
@@ -179,7 +127,7 @@ const GROUPS: FamilyGroup[] = [
   },
   {
     source: 'google-fonts',
-    families: ['Nanum Myeongjo', 'NanumMyeongjo', '나눔명조'],
+    families: ['Nanum Myeongjo', 'NanumMyeongjo'],
     styles: [
       { style: 'Regular', weight: 400 },
       { style: 'Bold', weight: 700 },
@@ -199,16 +147,15 @@ const GROUPS: FamilyGroup[] = [
     license: `Nanum Gothic Coding · ${OFL}`
   },
   {
-    // 파일 내부 이름표는 "Nanum Pen" 이다
     source: 'google-fonts',
-    families: ['Nanum Pen Script', 'Nanum Pen', '나눔손글씨 펜'],
+    families: ['Nanum Pen Script', 'Nanum Pen'],
     styles: REGULAR_ONLY,
     file: () => `${GOOGLE_FONTS}/ofl/nanumpenscript/NanumPenScript-Regular.ttf`,
     license: `Nanum Pen Script · ${OFL}`
   },
   {
     source: 'google-fonts',
-    families: ['Nanum Brush Script', '나눔손글씨 붓'],
+    families: ['Nanum Brush Script'],
     styles: REGULAR_ONLY,
     file: () => `${GOOGLE_FONTS}/ofl/nanumbrushscript/NanumBrushScript-Regular.ttf`,
     license: `Nanum Brush Script · ${OFL}`
@@ -258,8 +205,6 @@ const GROUPS: FamilyGroup[] = [
     license: `Spoqa Han Sans Neo · ${OFL}`
   },
   {
-    // 도현·주아는 KS X 1001 완성형 서브셋이라 희귀 음절이 없다 —
-    // 그런 글자는 커버리지 검사가 노드 단위로 걸러서 아웃라인으로 남긴다
     source: 'google-fonts',
     families: ['Do Hyeon'],
     styles: REGULAR_ONLY,
@@ -282,22 +227,9 @@ const GROUPS: FamilyGroup[] = [
   }
 ]
 
-/**
- * @expo-google-fonts 로 받는 서체.
- *
- * google/fonts 는 인기 서체를 거의 다 variable 전용으로 옮겼다 — Inter·Roboto·
- * Open Sans·Montserrat·Noto Sans KR 전부 저장소에 static TTF 가 없다. variable 은
- * fontkit 서브셋이 불안정하고 pdf-lib 이 축을 못 고르므로 쓸 수 없다.
- * Expo 가 릴리즈마다 static 인스턴스를 뽑아 npm 에 올려 두는데, 지금으로선 개별
- * 파일 주소로 static TTF 를 받을 수 있는 유일한 곳이다.
- *
- * styles 는 패키지 안의 실제 디렉터리 이름이다 — 주소가 그대로 이 문자열로 조립되므로
- * 손으로 지어내면 안 된다. 늘릴 때는 패키지 파일 목록을 보고 그대로 옮긴다.
- */
 type ExpoFamily = {
   slug: string
   family: string
-  /** 파일 이름 앞머리 — IBM Plex Sans 는 IBMPlexSans 처럼 공백이 빠진다 */
   prefix: string
   version: string
   hangul?: true
@@ -1054,15 +986,13 @@ const EXPO_FAMILIES: ExpoFamily[] = [
   }
 ]
 
-/** '700Bold_Italic' → Figma 가 부르는 스타일 이름과 weight */
 function parseExpoStyle(dir: string): { style: string; weight: number; italic: boolean } {
   const match = /^(\d+)([A-Za-z]+?)(_Italic)?$/.exec(dir)
-  if (match === null) throw new Error(`알 수 없는 스타일 디렉터리: ${dir}`)
+  if (match === null) throw new Error(`Unknown style folder: ${dir}`)
 
   const weight = Number(match[1])
   const italic = match[3] !== undefined
   const name = match[2]
-  // Regular 의 이탤릭은 Figma 에서 "Regular Italic" 이 아니라 그냥 "Italic" 이다
   const style = italic ? (name === 'Regular' ? 'Italic' : `${name} Italic`) : name
   return { style, weight, italic }
 }
@@ -1082,19 +1012,9 @@ const EXPO_GROUPS: FamilyGroup[] = EXPO_FAMILIES.map((entry) => ({
   license: `${entry.family} · ${OFL}`
 }))
 
-/**
- * google/fonts 저장소에 static TTF 가 남아 있는 라틴 서체.
- *
- * 원저작자 배포 라인에 붙어 있는 편이 오래 간다 — 같은 서체를 Expo 에서도 받을 수
- * 있지만, 재포장을 거치지 않아도 되면 거치지 않는다 (SOURCES 의 first-party 원칙).
- * Lato 는 여기가 굵기도 더 많다 (18종 vs Expo 10종).
- *
- * suffixes 는 저장소의 실제 파일 꼬리표다. 주소가 그대로 조립되므로 지어내면 안 된다.
- */
 type GoogleFamily = {
   dir: string
   family: string
-  /** 파일 이름 앞머리 — PT Sans 는 PT_Sans-Web 처럼 규칙에서 벗어난다 */
   prefix: string
   suffixes: string[]
 }
@@ -1120,7 +1040,6 @@ const GOOGLE_LATIN: GoogleFamily[] = [
   { dir: 'ofl/poppins', family: 'Poppins', prefix: 'Poppins', suffixes: ROMAN_AND_ITALIC },
   { dir: 'ofl/firasans', family: 'Fira Sans', prefix: 'FiraSans', suffixes: ROMAN_AND_ITALIC },
   { dir: 'ofl/barlow', family: 'Barlow', prefix: 'Barlow', suffixes: ROMAN_AND_ITALIC },
-  // 이름에 Web 이 들어간다. 굵기는 Regular·Bold 와 각 이탤릭뿐이다.
   {
     dir: 'ofl/ptsans',
     family: 'PT Sans',
@@ -1139,7 +1058,6 @@ const GOOGLE_LATIN: GoogleFamily[] = [
     prefix: 'SpaceMono',
     suffixes: ['Regular', 'Italic', 'Bold', 'BoldItalic']
   },
-  // 폭 변형(Condensed 등)은 Figma 가 별개 서체로 부르므로 로만만 가져온다. 이탤릭은 없다.
   {
     dir: 'ofl/inconsolata/static',
     family: 'Inconsolata',
@@ -1160,13 +1078,12 @@ const WEIGHT_OF: Record<string, number> = {
   Black: 900
 }
 
-/** 'BoldItalic' → Figma 스타일 이름과 weight */
 function parseRomanSuffix(suffix: string): { style: string; weight: number } {
   if (suffix === 'Italic') return { style: 'Italic', weight: 400 }
   const italic = suffix.endsWith('Italic')
   const name = italic ? suffix.slice(0, -'Italic'.length) : suffix
   const weight = WEIGHT_OF[name]
-  if (weight === undefined) throw new Error(`알 수 없는 스타일 꼬리표: ${suffix}`)
+  if (weight === undefined) throw new Error(`Unknown style suffix: ${suffix}`)
   return { style: italic ? `${name} Italic` : name, weight }
 }
 
@@ -1182,17 +1099,6 @@ const GOOGLE_LATIN_GROUPS: FamilyGroup[] = GOOGLE_LATIN.map((entry) => ({
   license: `${entry.family} · ${OFL}`
 }))
 
-/**
- * Inter — Figma 가 내장한 3.19 그대로. (2026-09-07 실측)
- *
- * Google Fonts·Expo 의 Inter 는 4.0 이라 이름은 같아도 다른 서체다: 40pt 에서 "1" 이 14%
- * 좁고(16.3pt vs 18.6pt) 세로획이 5% 굵어, 임베드한 본문이 Figma 화면보다 굵고 좁게 나왔다.
- * 3.19 의 폭은 Figma 기본 PDF 내보내기와 소수점까지 같다. 3.19 는 OTF(CFF) 뿐인데 어댑터가
- * CFF 를 표시하므로 CIDFontType0C 로 임베드되고 pdftotext·poppler·Quartz 모두 정상이다.
- *
- * Figma 는 내장 Inter 의 스타일을 name 테이블대로 "Semi Bold"·"Extra Bold"·"Extra Light" 로
- * 띄어 부른다. 로컬에 Google Fonts 판을 깐 사람은 "SemiBold" 로 부르므로 두 표기를 다 받는다.
- */
 const INTER_VERSION = 'v3.19'
 const INTER_STYLES: Array<{ style: string; weight: number; file: string }> = ROMAN_9.flatMap(
   (name) => {
@@ -1250,13 +1156,6 @@ export const CATALOG: CatalogEntry[] = [
   )
 )
 
-/**
- * 느슨한 이름 — 정확 일치가 먼저고, 그다음 확인된 표기 차이만 허용한다:
- *   · 대소문자·공백·하이픈 ("Semi Bold" = "SemiBold" = "semi-bold")
- *   · family 끝의 "Variable"/"VF" — 카탈로그는 어차피 같은 서체의 static 인스턴스를 준다
- *   · "Regular Italic" = "Italic" — Figma 는 Regular 의 이탤릭을 "Italic" 으로만 부른다
- * Book/Roman/Normal 같은 추정 별칭은 두지 않는다 — 같은 서체에 Book 과 Regular 가 따로 있는 경우가 있다.
- */
 export function looseCatalogKey(family: string, style: string): string {
   const compact = normalizeName(style)
   return `${normalizeName(staticFamily(family))}|${compact === 'regularitalic' ? 'italic' : compact}`
@@ -1271,7 +1170,6 @@ for (const entry of CATALOG) {
   if (!byNormalized.has(loose)) byNormalized.set(loose, entry)
 }
 
-/** 이 폰트를 받아올 수 있나. 없으면 사용자가 파일을 넣어야 한다. */
 export function catalogEntry(ref: FontRef): CatalogEntry | undefined {
   return (
     byExact.get(`${ref.family}|${ref.style}`) ??
@@ -1279,7 +1177,6 @@ export function catalogEntry(ref: FontRef): CatalogEntry | undefined {
   )
 }
 
-/** 네트워크로 못 구하는 폰트만 남긴다 — UI 가 "직접 넣어라" 로 표시할 목록. */
 export function outsideCatalog(refs: readonly FontRef[]): FontRef[] {
   const seen = new Set<string>()
   const out: FontRef[] = []
@@ -1292,5 +1189,4 @@ export function outsideCatalog(refs: readonly FontRef[]): FontRef[] {
   return out
 }
 
-/** manifest 의 allowedDomains 에 들어가야 하는 호스트. 목록과 어긋나면 안 된다. */
 export const CATALOG_HOSTS = ['https://cdn.jsdelivr.net']

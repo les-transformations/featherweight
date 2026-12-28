@@ -4,24 +4,24 @@ import { applyPreset, imageModeOf, PRESET_IDS, PRESETS, presetOf } from '../src/
 import { DEFAULT_SETTINGS } from '../src/lib/types'
 
 describe('presetOf', () => {
-  it('기본 설정은 균형 프리셋이다 — 어긋나면 기본값이 바뀐 것', () => {
+  it('the default settings are the Balanced preset', () => {
     expect(presetOf(DEFAULT_SETTINGS)).toBe('balanced')
   })
 
-  it('프리셋을 얹으면 그 프리셋으로 판정된다', () => {
+  it('applying a preset is recognised as that preset', () => {
     for (const id of PRESET_IDS) {
       expect(presetOf(applyPreset(DEFAULT_SETTINGS, id))).toBe(id)
     }
   })
 
-  it('하나라도 다르면 custom', () => {
+  it('custom when anything differs', () => {
     expect(presetOf({ ...DEFAULT_SETTINGS, quality: 0.55 })).toBe('custom')
     expect(presetOf({ ...DEFAULT_SETTINGS, maxEdge: 3840 })).toBe('custom')
   })
 })
 
 describe('applyPreset', () => {
-  it('프리셋에 없는 항목은 건드리지 않는다', () => {
+  it('leaves settings outside the preset alone', () => {
     const custom = { ...DEFAULT_SETTINGS, reencodeOpaquePng: false, embedText: false }
     const applied = applyPreset(custom, 'sharp')
 
@@ -32,17 +32,17 @@ describe('applyPreset', () => {
 })
 
 describe('imageModeOf', () => {
-  it('목표 용량을 켜면 프리셋 숫자와 무관하게 fit 이다', () => {
+  it('fit when a target size is on, whatever the preset', () => {
     expect(imageModeOf({ ...DEFAULT_SETTINGS, fitToSize: true })).toBe('fit')
     expect(imageModeOf({ ...DEFAULT_SETTINGS, fitToSize: true, quality: 0.55 })).toBe('fit')
   })
 
-  it('꺼져 있으면 평소대로 프리셋을 따른다', () => {
+  it('follows the preset as usual when off', () => {
     expect(imageModeOf(DEFAULT_SETTINGS)).toBe('balanced')
     expect(imageModeOf({ ...DEFAULT_SETTINGS, quality: 0.55 })).toBe('custom')
   })
 
-  it('프리셋을 고르면 목표 용량 모드에서 빠져나온다 — 둘이 동시에 켜지면 안 된다', () => {
+  it('choosing a preset leaves target size mode', () => {
     const fit = { ...DEFAULT_SETTINGS, fitToSize: true }
     expect(applyPreset(fit, 'sharp').fitToSize).toBe(false)
     expect(imageModeOf(applyPreset(fit, 'sharp'))).toBe('sharp')

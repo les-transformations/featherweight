@@ -79,6 +79,7 @@ drawings, which made the file bigger.
 - **Suraasa's details on every PDF.** Author is "Creatives at Suraasa", content creator is "Suraasa", and
   encoding software is "Featherweight" with its version. The title is the document name, and the
   language is set to English.
+- **English only.** The plugin is in English whatever language Figma is set to.
 
 ## Fonts
 
@@ -129,7 +130,7 @@ The author, creator, encoding software and language are set in `src/ui/pdf.ts`.
 `package.json` still has the original plugin's Figma ID. Replace it with your own before publishing
 this version anywhere on Figma.
 
-The notes in `docs/` come from the original project and describe its design and testing.
+The notes in `docs/` come from the original project and cover testing and export speed.
 
 ## Credits
 

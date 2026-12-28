@@ -1,6 +1,6 @@
 # PDF direct probe
 
-A development experiment, not part of the shipping plugin. Results and limitations: [second experiment](../../docs/PDF-DIRECT-SECOND.md).
+A development experiment, not part of the shipping plugin.
 
 ## Figma capture
 

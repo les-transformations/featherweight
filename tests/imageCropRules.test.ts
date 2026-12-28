@@ -1,5 +1,3 @@
-// 채택 규칙과 사전 관문 — 값은 CROP_RULES 한곳에 있고, 여기서는 그 값을 읽어 경계를 민다.
-
 import { describe, expect, it } from 'vitest'
 
 import { chooseCrop, CROP_RULES, frameImagePlan, planCrops } from '../src/lib/imageCrop'
@@ -34,13 +32,13 @@ const crop = (
 })
 
 describe('chooseCrop', () => {
-  it('밀도가 같은 후보는 최소 절감을 넘어야 한다', () => {
+  it('a candidate at the same density must pass the minimum saving', () => {
     const need = CROP_RULES.minSavingSameDensity
     expect(chooseCrop(100_000, 100_000 * (1 - need) + 1, 1).crop).toBe(false)
     expect(chooseCrop(100_000, 100_000 * (1 - need), 1).crop).toBe(true)
   })
 
-  it('밀도가 크게 높아지는 후보는 따로 — 작은 절감으로도 채택하지만 동률·손해는 아니다', () => {
+  it('a much denser candidate is accepted for a small saving, but not for a tie or a loss', () => {
     const verdict = chooseCrop(100_000, 98_000, CROP_RULES.sharperFrom)
     expect(verdict).toMatchObject({ crop: true, sharper: true })
     expect(verdict.saving).toBeCloseTo(0.02, 10)
@@ -48,14 +46,13 @@ describe('chooseCrop', () => {
     expect(chooseCrop(100_000, 120_000, 10).crop).toBe(false)
   })
 
-  it('W₀ 가 0 이면 절감을 셈할 수 없다 — 안 자른다', () => {
+  it('does not crop when W₀ is 0, because there is nothing to compare', () => {
     expect(chooseCrop(0, 0, 1).crop).toBe(false)
   })
 })
 
-describe('planCrops — 밀도 이득과 관문', () => {
-  it('밀도 이득은 조각들 가운데 가장 작은 것, 양축 중 작은 쪽이다', () => {
-    // A 100pt 창 10%: 기존 145px 에 조각 303px → 약 2.1배. C 가로띠는 1440 → 1440 이라 1.0 근처
+describe('planCrops: density gain and limits', () => {
+  it('the gain is the smallest among pieces, and the smaller axis', () => {
     const A = crop('A', 100, 0.1, 0.075, 0.45, 0.4625)
     const C: ImageUsage = {
       nodeId: 'C',
@@ -81,7 +78,7 @@ describe('planCrops — 밀도 이득과 관문', () => {
     expect(withC.pieces.map((p) => p.targetLongEdge).sort()).toEqual([1440, 640])
   })
 
-  it('조각이 너무 많으면 인코딩 전에 기존 경로', () => {
+  it('old path before encoding when there are too many pieces', () => {
     const many = Array.from({ length: CROP_RULES.maxPiecesPerImage + 1 }, (_, i) =>
       crop(`P${i}`, 100, 0.05, 0.0375, 0.02 * i, 0.02 * i)
     )
@@ -92,15 +89,14 @@ describe('planCrops — 밀도 이득과 관문', () => {
     ).toHaveLength(1)
   })
 
-  it('조각 픽셀 합이 W₀ 를 넘으면 인코딩 전에 기존 경로', () => {
-    // 큰 창을 여러 자리에서 조금씩 다르게 — 합이 전체를 넘는다
+  it('old path before encoding when the pieces have more pixels than W₀', () => {
     const wide = Array.from({ length: 4 }, (_, i) =>
       crop(`W${i}`, 900, 0.9, 0.675, 0.1 * (i % 2), 0.1 * Math.floor(i / 2))
     )
     expect(planCrops(wide, SETTINGS, sizes, planImageTargets(wide, SETTINGS, sizes))).toEqual([])
   })
 
-  it('frameImagePlan 은 계획과 조각 계획을 함께 준다', () => {
+  it('frameImagePlan returns the plan and the crop plan together', () => {
     const A = crop('A', 100, 0.1, 0.075, 0.45, 0.4625)
     const frame = frameImagePlan([A], SETTINGS, sizes)
     expect(frame.plans).toHaveLength(1)

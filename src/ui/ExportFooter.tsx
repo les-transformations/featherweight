@@ -1,9 +1,3 @@
-// 하단 고정 영역 — 내보내기 버튼·진행·오류·알림. 어느 탭에서든 보인다.
-//
-// 톱니는 없앴다. 고급 설정이 이미지·옵션 탭으로 갈라져 탭 바에 자리를 얻었으므로,
-// 같은 곳으로 가는 문이 둘일 이유가 없다.
-// 결과는 여기 없다 — 결과 탭이 받는다.
-
 import { Banner, Button, IconWarning16, Muted, Text, VerticalSpace } from '@create-figma-plugin/ui'
 import { Fragment, JSX } from 'preact'
 
@@ -14,7 +8,6 @@ import { Notice } from './useMainState'
 type Props = {
   exporter: ExportState
   notice: Notice
-  /** 내보낼 페이지 수 — 버튼 라벨과 활성화 여부에 쓴다 */
   pageCount: number
   onExport: () => void
 }

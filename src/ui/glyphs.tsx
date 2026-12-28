@@ -1,10 +1,3 @@
-// 화면에서 쓰는 픽토그램을 한곳에 모은다.
-//
-// 규칙: viewBox 24 를 12px 로 그린다(= 화면에서 1px 스트로크), 색은 currentColor 를
-// 따라간다. 프리셋 칸·값 칩·설정 라벨이 같은 굵기로 보이려면 이 셋이 어긋나면 안 된다.
-// 같은 뜻은 어디서나 같은 그림이다 — 칩에서 본 아이콘을 설정 라벨에서 다시 만나야
-// 칩만 보고도 무슨 값인지 읽힌다.
-
 import { JSX } from 'preact'
 
 type GlyphProps = { size?: number }
@@ -26,7 +19,6 @@ function Glyph({ size = 12, children }: GlyphProps & { children: JSX.Element }):
   )
 }
 
-/** 여기를 누르면 저기로 간다 — 목록 행 끝의 쐐기. 글자보다 이쪽이 "눌린다" 로 먼저 읽힌다 */
 export function ChevronGlyph({ size }: GlyphProps = {}): JSX.Element {
   return (
     <Glyph size={size}>
@@ -35,7 +27,6 @@ export function ChevronGlyph({ size }: GlyphProps = {}): JSX.Element {
   )
 }
 
-/** 품질(JPEG) — 산과 해가 있는 액자 */
 export function ImageGlyph({ size }: GlyphProps = {}): JSX.Element {
   return (
     <Glyph size={size}>
@@ -48,7 +39,6 @@ export function ImageGlyph({ size }: GlyphProps = {}): JSX.Element {
   )
 }
 
-/** 선명하게 — 반짝임. 화질을 가장 많이 남기는 쪽이다. */
 export function SparkleGlyph({ size }: GlyphProps = {}): JSX.Element {
   return (
     <Glyph size={size}>
@@ -57,7 +47,6 @@ export function SparkleGlyph({ size }: GlyphProps = {}): JSX.Element {
   )
 }
 
-/** 균형 — 반만 채운 원. 화질과 용량 사이 */
 export function BalanceGlyph({ size }: GlyphProps = {}): JSX.Element {
   return (
     <Glyph size={size}>
@@ -69,11 +58,6 @@ export function BalanceGlyph({ size }: GlyphProps = {}): JSX.Element {
   )
 }
 
-/**
- * 최소 용량 — 가운데로 모이는 꺾쇠 둘.
- * 12px 에서는 획이 적을수록 읽힌다 — 귀퉁이 화살표도, 기둥 달린 화살표도 뭉쳤다.
- * 꺾쇠는 깊고 가까우면 X 자로 붙어 "닫기" 로 보인다. 넓고 완만하게, 사이를 벌린다.
- */
 export function CompressGlyph({ size }: GlyphProps = {}): JSX.Element {
   return (
     <Glyph size={size}>
@@ -85,7 +69,6 @@ export function CompressGlyph({ size }: GlyphProps = {}): JSX.Element {
   )
 }
 
-/** 되돌리기 — 반시계 화살표. 직접 만진 숫자를 프리셋으로 */
 export function ResetGlyph({ size }: GlyphProps = {}): JSX.Element {
   return (
     <Glyph size={size}>
@@ -97,7 +80,6 @@ export function ResetGlyph({ size }: GlyphProps = {}): JSX.Element {
   )
 }
 
-/** 목표 용량 — 과녁. 숫자를 정해 두고 거기 맞춘다 */
 export function TargetGlyph({ size }: GlyphProps = {}): JSX.Element {
   return (
     <Glyph size={size}>

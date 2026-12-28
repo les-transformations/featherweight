@@ -9,7 +9,7 @@ const ui = await build({
   format: 'iife',
   target: 'es2020'
 })
-const html = `<html><meta charset="utf-8"><style>body{font:13px/1.6 system-ui;padding:16px}button{display:block;padding:10px;margin:8px 0;cursor:pointer}button[hidden]{display:none}#status{white-space:pre-wrap}</style><h3>PDF 직접 교체 실험</h3><p>사진 한 자리의 원본과 PDF를 함께 캡처합니다.</p><div id="root"></div><p id="status"></p><button id="save" hidden>캡처 저장</button><script>${ui.outputFiles[0].text}</script></html>`
+const html = `<html><meta charset="utf-8"><style>body{font:13px/1.6 system-ui;padding:16px}button{display:block;padding:10px;margin:8px 0;cursor:pointer}button[hidden]{display:none}#status{white-space:pre-wrap}</style><h3>PDF direct replacement test</h3><p>Captures the original of one photo together with its PDF.</p><div id="root"></div><p id="status"></p><button id="save" hidden>Save capture</button><script>${ui.outputFiles[0].text}</script></html>`
 await build({
   entryPoints: ['tools/pdf-direct-probe/main.ts'],
   bundle: true,

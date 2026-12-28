@@ -44,7 +44,7 @@ window.onmessage = async (event) => {
       root.appendChild(button)
     }
     if (!message.candidates.length)
-      status.textContent = '이미지가 있는 노드를 선택한 후 다시 실행하세요.'
+      status.textContent = 'Select a layer with an image and run this again.'
   }
   if (message.op === 'status' || message.op === 'error') status.textContent = message.text
   if (message.op === 'encode') {
@@ -135,8 +135,8 @@ window.onmessage = async (event) => {
       metadata = { ...message.metadata, directError }
     }
     status.textContent = directError
-      ? `원본 캡처 완료 · 직접 교체 실패: ${directError}. 캡처를 저장해 원인을 확인하세요.`
-      : '직접 교체까지 완료. 임시 프레임을 제거했습니다. 캡처 저장 버튼으로 원본·식별 정보·PDF를 한 파일로 저장하세요.'
+      ? `Original captured, direct replacement failed: ${directError}. Save the capture to look into it.`
+      : 'Direct replacement done and the temporary frame removed. Use Save capture to keep everything in one file.'
     save.hidden = false
   }
 }

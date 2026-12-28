@@ -1,8 +1,3 @@
-// 폰트 목록을 패밀리로 묶는 규칙.
-//
-// 이 그룹이 틀리면 아홉 줄이 세 줄이 되는 이득이 없어지거나, 더 나쁘게는 손봐야 할
-// 스타일이 "외 N개" 뒤로 숨는다. 접는 순서와 정렬을 여기서 못 박는다.
-
 import { describe, expect, it } from 'vitest'
 
 import { fontFamilies, visibleStyles } from '../src/lib/fontFamilies'
@@ -33,13 +28,11 @@ function stored(family: string, style: string, byteLength = 1000): StoredFont {
   }
 }
 
-/** 카탈로그에 있는 서체 — 저장본 없이도 내보낼 때 받아온다 */
 const CATALOG = 'Pretendard'
-/** 카탈로그에 없는 서체 */
 const OUTSIDE = 'Nexa'
 
 describe('fontFamilies', () => {
-  it('한 서체의 여러 스타일을 한 줄로 묶는다', () => {
+  it('groups the styles of one family on one row', () => {
     const rows = fontFamilies(
       [usage(CATALOG, 'Regular'), usage(CATALOG, 'Bold'), usage(CATALOG, 'SemiBold')],
       []
@@ -51,7 +44,7 @@ describe('fontFamilies', () => {
     expect(rows[0].problems).toBe(0)
   })
 
-  it('문서의 이름 그대로 나눈다 — Variable 은 별도 줄', () => {
+  it("splits by the document's own names, Variable on its own row", () => {
     const rows = fontFamilies(
       [usage(CATALOG, 'Regular'), usage(`${CATALOG} Variable`, 'Regular')],
       []
@@ -59,20 +52,20 @@ describe('fontFamilies', () => {
     expect(rows.map((row) => row.family).sort()).toEqual([CATALOG, `${CATALOG} Variable`])
   })
 
-  it('못 구한 자리를 문제로 센다', () => {
+  it('counts slots that could not be filled as problems', () => {
     const rows = fontFamilies([usage(OUTSIDE, 'Heavy'), usage(OUTSIDE, 'Bold')], [])
     expect(rows[0].problems).toBe(2)
     expect(rows[0].styles.every((style) => style.problem)).toBe(true)
   })
 
-  it('넣은 파일이 자리에 맞으면 문제가 아니고 바이트를 센다', () => {
+  it('a matching added file is not a problem and its bytes are counted', () => {
     const rows = fontFamilies([usage(OUTSIDE, 'Heavy')], [stored(OUTSIDE, 'Heavy', 1_600_000)])
     expect(rows[0].problems).toBe(0)
     expect(rows[0].storedBytes).toBe(1_600_000)
     expect(rows[0].allCatalog).toBe(false)
   })
 
-  it('넣은 파일의 굵기가 자리와 다르면 문제다', () => {
+  it('an added file with the wrong weight is a problem', () => {
     const bad: StoredFont = {
       ...stored(OUTSIDE, 'Heavy'),
       weight: 900,
@@ -82,7 +75,7 @@ describe('fontFamilies', () => {
     expect(rows[0].problems).toBe(1)
   })
 
-  it('문제 있는 스타일이 그 줄 안에서 앞으로 온다', () => {
+  it('styles with problems come first in their row', () => {
     const rows = fontFamilies(
       [usage(OUTSIDE, 'Regular'), usage(OUTSIDE, 'Bold')],
       [stored(OUTSIDE, 'Regular')]
@@ -90,12 +83,11 @@ describe('fontFamilies', () => {
     expect(rows[0].styles.map((style) => style.usage.style)).toEqual(['Bold', 'Regular'])
   })
 
-  it('손볼 것이 있는 패밀리가 위로. 같으면 이름순', () => {
+  it('families that need work come first, then by name', () => {
     const rows = fontFamilies(
       [usage(CATALOG, 'Regular'), usage(OUTSIDE, 'Heavy'), usage('Arial', 'Regular')],
       []
     )
-    // Nexa 와 Arial 은 카탈로그 밖이라 둘 다 문제 하나씩 — 이름순
     expect(rows.map((row) => row.family)).toEqual(['Arial', OUTSIDE, CATALOG])
   })
 })
@@ -108,17 +100,17 @@ describe('visibleStyles', () => {
     []
   )[0]
 
-  it('한도 안이면 그대로 다 보여준다', () => {
+  it('shows everything within the limit', () => {
     expect(visibleStyles(many, 10)).toEqual({ shown: many.styles, rest: 0 })
   })
 
-  it('넘치면 뒤에서부터 접는다', () => {
+  it('folds from the end when over the limit', () => {
     const { shown, rest } = visibleStyles(many, 4)
     expect(shown).toHaveLength(4)
     expect(rest).toBe(2)
   })
 
-  it('문제 있는 뱃지는 접지 않는다 — 그게 이 줄을 보는 이유다', () => {
+  it('never folds a badge with a problem', () => {
     const row = fontFamilies(
       ['A', 'B', 'C', 'D', 'E'].map((style) => usage(OUTSIDE, style)),
       [stored(OUTSIDE, 'A'), stored(OUTSIDE, 'B')]

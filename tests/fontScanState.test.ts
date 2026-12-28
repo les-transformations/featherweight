@@ -1,4 +1,3 @@
-// 폴더 스캔 결과가 행별로 남고, 닫거나 다음 스캔까지 유지되는가. 찾았지만 못 넣은 것은 "파일 없음" 이 아니다.
 import { describe, expect, it } from 'vitest'
 
 import { fontKey } from '../src/lib/fontInventory'
@@ -70,7 +69,7 @@ const D = usage('D')
 const E = usage('E')
 
 describe('buildScanDisplay', () => {
-  it('저장된 것은 빼고, 찾았지만 못 넣은 것과 못 찾은 것을 행별로 남긴다', () => {
+  it('drops saved ones and records per row what was not added or not found', () => {
     const built = buildScanDisplay(
       result([[fontKey(C), 'family-missing']]),
       outcome({
@@ -112,7 +111,7 @@ describe('buildScanDisplay', () => {
     expect(built.display.lines).toEqual(['detail line'])
   })
 
-  it('압축본은 상한까지만 들고 있고, 한도(5MB)보다 큰 것은 다시 넣을 수 없다', () => {
+  it('keeps compressed copies up to the limit, and files over 5MB cannot be retried', () => {
     const built = buildScanDisplay(
       result([]),
       outcome({
@@ -151,7 +150,7 @@ describe('buildScanDisplay', () => {
   })
 })
 
-describe('rowOutcomeFor — 갱신 규칙', () => {
+describe('rowOutcomeFor: refresh rules', () => {
   const display = buildScanDisplay(
     result([[fontKey(C), 'style-missing']]),
     outcome({
@@ -163,7 +162,7 @@ describe('rowOutcomeFor — 갱신 규칙', () => {
     []
   ).display
 
-  it('스캔이 알아낸 것을 행에 준다', () => {
+  it('gives the row what the scan found', () => {
     expect(rowOutcomeFor(display, B, { kind: 'missing' })).toMatchObject({ kind: 'unsaved' })
     expect(rowOutcomeFor(display, C, { kind: 'missing' })).toEqual({
       kind: 'not-found',
@@ -171,18 +170,18 @@ describe('rowOutcomeFor — 갱신 규칙', () => {
     })
   })
 
-  it('그 뒤 파일이 생긴 행에는 이전 결과를 보여 주지 않는다', () => {
+  it('hides the old result once the row has a file', () => {
     expect(rowOutcomeFor(display, B, { kind: 'uploaded', font: stored('B') })).toBeNull()
     expect(rowOutcomeFor(display, B, { kind: 'catalog' })).toBeNull()
   })
 
-  it('스캔에 없던 폰트·결과가 없을 때는 null', () => {
+  it('null for fonts the scan did not cover, or without a result', () => {
     expect(rowOutcomeFor(display, A, { kind: 'missing' })).toBeNull()
     expect(rowOutcomeFor(null, B, { kind: 'missing' })).toBeNull()
   })
 })
 
-describe('스캔 상태 저장소 — 닫거나 다음 스캔까지 남는다', () => {
+describe('scan state store: kept until closed or the next scan', () => {
   const built = (): ReturnType<typeof buildScanDisplay> =>
     buildScanDisplay(
       result([[fontKey(C), 'family-missing']]),
@@ -200,7 +199,7 @@ describe('스캔 상태 저장소 — 닫거나 다음 스캔까지 남는다', 
       []
     )
 
-  it('새 스캔은 이전 결과와 압축본을 놓고 진행을 알린다', () => {
+  it('a new scan drops the old result and copies, and reports progress', () => {
     const first = built()
     finishScan(first.display, first.pending)
     expect(getScanState().display).toBe(first.display)
@@ -212,7 +211,7 @@ describe('스캔 상태 저장소 — 닫거나 다음 스캔까지 남는다', 
     clearScan()
   })
 
-  it('다시 넣기가 되면 행 결과와 압축본을 지우고 넣은 수를 올린다', () => {
+  it('a successful retry clears the row result and copy and raises the count', () => {
     const first = built()
     finishScan(first.display, first.pending)
     settleRetry(fontKey(B), null)
@@ -227,7 +226,7 @@ describe('스캔 상태 저장소 — 닫거나 다음 스캔까지 남는다', 
     clearScan()
   })
 
-  it('다시 넣기가 또 실패하면 행 결과를 바꾸고, 재시도가 불가능해지면 압축본을 놓는다', () => {
+  it('a failed retry updates the row result and drops the copy when it cannot be retried', () => {
     const first = built()
     finishScan(first.display, first.pending)
     settleRetry(fontKey(B), {
@@ -252,7 +251,7 @@ describe('스캔 상태 저장소 — 닫거나 다음 스캔까지 남는다', 
     expect(getScanState().display).toBeNull()
   })
 
-  it('구독자는 바뀔 때마다 듣는다', () => {
+  it('subscribers hear every change', () => {
     let calls = 0
     const off = subscribeScanState(() => {
       calls += 1
@@ -266,7 +265,7 @@ describe('스캔 상태 저장소 — 닫거나 다음 스캔까지 남는다', 
   })
 })
 
-describe('다시 넣기 — 중복 실행과 늦은 응답', () => {
+describe('retry: double runs and late answers', () => {
   const seed = (): void => {
     const built = buildScanDisplay(
       result([]),
@@ -284,37 +283,36 @@ describe('다시 넣기 — 중복 실행과 늦은 응답', () => {
     finishScan(built.display, built.pending)
   }
 
-  it('도는 중에는 다시 시작하지 않는다 — 같은 성공을 두 번 세면 1종이 2종이 된다', () => {
+  it('does not start again while running, so one success is never counted twice', () => {
     startScan()
     seed()
     const key = fontKey(B)
     const first = beginRetry(key)
     expect(first).not.toBeNull()
-    expect(beginRetry(key)).toBeNull() // 두 번째 클릭
+    expect(beginRetry(key)).toBeNull()
     expect(getScanState().retrying.has(key)).toBe(true)
     settleRetry(key, null, first ?? 0)
     expect(getScanState().display?.saved).toBe(1)
     expect(getScanState().retrying.has(key)).toBe(false)
-    // 같은 응답이 또 오면 무시한다
     settleRetry(key, null, first ?? 0)
     expect(getScanState().display?.saved).toBe(1)
     clearScan()
   })
 
-  it('넣을 것이 없으면 시작하지 않는다', () => {
+  it('does not start with nothing to add', () => {
     startScan()
     seed()
     expect(beginRetry(fontKey(C))).toBeNull()
     clearScan()
   })
 
-  it('새 스캔이 시작되면 앞선 재시도의 늦은 응답은 버린다', () => {
+  it('drops the late answer of an earlier retry when a new scan starts', () => {
     startScan()
     seed()
     const key = fontKey(B)
     const stale = beginRetry(key)
     expect(stale).not.toBeNull()
-    startScan() // 사용자가 폴더를 다시 골랐다
+    startScan()
     const built = buildScanDisplay(
       result([]),
       outcome({
@@ -326,13 +324,13 @@ describe('다시 넣기 — 중복 실행과 늦은 응답', () => {
       []
     )
     finishScan(built.display, built.pending)
-    settleRetry(key, null, stale ?? 0) // 늦게 도착
-    expect(getScanState().pending.has(key)).toBe(true) // 새 스캔의 대기 항목은 그대로
+    settleRetry(key, null, stale ?? 0)
+    expect(getScanState().pending.has(key)).toBe(true)
     expect(getScanState().display?.saved).toBe(0)
     clearScan()
   })
 
-  it('결과를 닫은 뒤 도착한 응답도 버린다', () => {
+  it('drops an answer that arrives after the result was closed', () => {
     startScan()
     seed()
     const key = fontKey(B)
@@ -344,7 +342,7 @@ describe('다시 넣기 — 중복 실행과 늦은 응답', () => {
 })
 
 describe('failScan', () => {
-  it('스캔이 통째로 실패해도 사유를 남긴다', () => {
+  it('keeps the reason when the whole scan fails', () => {
     startScan()
     failScan('The folder scan stopped: boom')
     const state = getScanState()

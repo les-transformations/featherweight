@@ -1,12 +1,3 @@
-// 폰트 패밀리 상세 — 스타일마다 카드 하나. 손보는 일은 전부 여기서 한다.
-//
-// 목록의 좁은 행에는 상태 한 마디밖에 못 넣는다. 여기서는 셋을 다 말한다:
-// 이 자리를 얼마나 쓰는지(중요도), 왜 안 되는지(원인), 안 고치면 어떻게 되는지(결과).
-// 셋이 모여야 사용자가 "지금 고칠 일인가" 를 판단할 수 있다.
-//
-// 목록에서 아이콘을 걷어낸 대가로 한 뎁스가 생겼다. 대신 목록은 훑어보는 곳이 되고
-// 여기는 손보는 곳이 된다 — 두 일이 한 줄에 섞이지 않는다.
-
 import { Button, Muted, Text, VerticalSpace } from '@create-figma-plugin/ui'
 import { emit } from '@create-figma-plugin/utilities'
 import { Fragment, JSX } from 'preact'
@@ -75,7 +66,6 @@ function StyleCard({
   async function pick(event: Event): Promise<void> {
     const target = event.currentTarget as HTMLInputElement
     const file = target.files?.[0]
-    // 같은 파일을 다시 고를 수 있어야 한다 — 값을 비우지 않으면 change 가 안 뜬다
     target.value = ''
     if (file === undefined) return
     await uploadFontFile(file, usage, all, onNotice)

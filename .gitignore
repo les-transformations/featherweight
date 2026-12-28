@@ -4,7 +4,7 @@ manifest.json
 .DS_Store
 *.log
 
-# 개인 자산 — 커밋 금지 (PRD §12)
+# Personal files, never commit
 fonts/*.ttf
 fonts/*.otf
 samples/
@@ -13,6 +13,3 @@ src/**/*.css.d.ts
 .venv/
 figma-plugins/
 dist/
-
-# 미디어 렌더링용 중간 산출물 — 릴리즈마다 다시 찍는다 (docs/RELEASE.md)
-docs/brand/src/ui-*.png

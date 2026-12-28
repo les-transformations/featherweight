@@ -1,10 +1,3 @@
-// 최소 ZIP 작성기. 외부 `zip` 명령에 기대지 않으려고 직접 만든다.
-//
-// macOS·리눅스에는 `zip` 이 있지만 윈도우에는 없다(PowerShell 의 Compress-Archive 는 인자
-// 규칙이 다르다). Node 의 zlib 만으로 만들면 어디서든 똑같이 돈다.
-//
-// 지원하는 것: deflate 압축, 디렉터리 엔트리, UTF-8 파일명. 그 이상은 필요 없다.
-
 import { deflateRawSync } from 'node:zlib'
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
@@ -15,7 +8,6 @@ const SIGNATURE = {
   end: 0x06054b50
 }
 
-// ZIP 은 MS-DOS 시각을 쓴다 (1980 기준, 2초 단위). 1980 이전은 표현할 수 없다.
 const DOS_EPOCH = new Date(1980, 0, 1)
 
 function dosTime(input) {
@@ -43,7 +35,6 @@ function crc32(buffer) {
   return (crc ^ 0xffffffff) >>> 0
 }
 
-/** 디렉터리를 통째로 걸어 (zip 안 경로, 내용) 목록을 만든다. */
 async function walk(dir, base, prefix) {
   const entries = []
   for (const name of (await readdir(dir)).sort()) {
@@ -60,9 +51,6 @@ async function walk(dir, base, prefix) {
   return entries
 }
 
-/**
- * `sourceDir` 을 통째로 압축한다. zip 안에서는 `rootName/` 아래에 들어간다.
- */
 export async function zipDirectory(sourceDir, zipPath, rootName) {
   const entries = [
     { path: `${rootName}/`, body: Buffer.alloc(0), mtime: new Date(0) },
@@ -84,7 +72,7 @@ export async function zipDirectory(sourceDir, zipPath, rootName) {
     const local = Buffer.alloc(30)
     local.writeUInt32LE(SIGNATURE.local, 0)
     local.writeUInt16LE(20, 4) // version needed
-    local.writeUInt16LE(0x0800, 6) // UTF-8 파일명
+    local.writeUInt16LE(0x0800, 6)
     local.writeUInt16LE(method, 8)
     local.writeUInt16LE(time, 10)
     local.writeUInt16LE(day, 12)
@@ -111,7 +99,7 @@ export async function zipDirectory(sourceDir, zipPath, rootName) {
     central.writeUInt16LE(0, 32) // comment
     central.writeUInt16LE(0, 34) // disk
     central.writeUInt16LE(0, 36) // internal attrs
-    central.writeUInt32LE(isDirectory ? 0x41ed0010 : 0x81a40000, 38) // unix 권한 + 디렉터리 플래그
+    central.writeUInt32LE(isDirectory ? 0x41ed0010 : 0x81a40000, 38)
     central.writeUInt32LE(offset, 42)
     centrals.push(central, nameBytes)
 

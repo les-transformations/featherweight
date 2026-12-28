@@ -78,7 +78,10 @@ figma.ui.onmessage = async (message) => {
       protocol:
         'Isolated rectangle reproducing one selected paint; same 1920px full-image dimensions, no crop optimization; baseline is q80 via Figma, direct variants use original source through production resizeImage.'
     }
-    send({ op: 'status', text: '원본과 대상 식별 완료. 같은 해상도의 품질별 JPEG를 만듭니다.' })
+    send({
+      op: 'status',
+      text: 'Found the original and its target. Making JPEGs at the same resolution.'
+    })
     const encodedPromise = new Promise<Encoded>((resolve) => {
       const timeout = setTimeout(
         () =>
@@ -110,7 +113,7 @@ figma.ui.onmessage = async (message) => {
     frame.appendChild(rect)
     rect.x = 0
     rect.y = 0
-    send({ op: 'status', text: '원본 기준 PDF를 만듭니다. 문서 원본은 변경하지 않습니다.' })
+    send({ op: 'status', text: 'Making the reference PDF. The document is not changed.' })
     const refStart = Date.now()
     const reference = await frame.exportAsync({ format: 'PDF' })
     const referenceMs = Date.now() - refStart

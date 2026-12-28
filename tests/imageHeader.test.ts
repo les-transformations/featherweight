@@ -22,7 +22,7 @@ const le24 = (n: number): number[] => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0x
 const le32 = (n: number): number[] => [...le24(n), (n >>> 24) & 0xff]
 
 describe('imageDimensions', () => {
-  it('PNG — IHDR 의 너비·높이', () => {
+  it('PNG: width and height from IHDR', () => {
     const png = bytes(
       [0x89],
       'PNG',
@@ -36,7 +36,7 @@ describe('imageDimensions', () => {
     expect(imageDimensions(png)).toEqual({ width: 4032, height: 3024 })
   })
 
-  it('JPEG — APP·DQT 를 건너뛰고 SOF0 에서 읽는다', () => {
+  it('JPEG: skips APP and DQT and reads SOF0', () => {
     const app0 = [
       0xff,
       0xe0,
@@ -76,12 +76,12 @@ describe('imageDimensions', () => {
     expect(imageDimensions(jpg)).toEqual({ width: 1920, height: 1080 })
   })
 
-  it('JPEG — 프로그레시브(SOF2)·채움 바이트도 읽는다', () => {
+  it('JPEG: reads progressive (SOF2) and fill bytes', () => {
     const sof2 = [0xff, 0xff, 0xff, 0xc2, ...be16(11), 8, ...be16(600), ...be16(800), 1, 1, 0x11, 0]
     expect(imageDimensions(bytes([0xff, 0xd8], sof2))).toEqual({ width: 800, height: 600 })
   })
 
-  it('JPEG — 스캔이 시작될 때까지 SOF 가 없으면 모른다', () => {
+  it('JPEG: unknown when the scan starts without an SOF', () => {
     expect(imageDimensions(bytes([0xff, 0xd8, 0xff, 0xda, 0, 2]))).toBeNull()
   })
 
@@ -92,7 +92,7 @@ describe('imageDimensions', () => {
     })
   })
 
-  it('WebP — VP8 (손실)', () => {
+  it('WebP: VP8 (lossy)', () => {
     const vp8 = bytes(
       'RIFF',
       le32(100),
@@ -106,7 +106,7 @@ describe('imageDimensions', () => {
     expect(imageDimensions(vp8)).toEqual({ width: 1280, height: 720 })
   })
 
-  it('WebP — VP8L (무손실) 은 14비트 두 개가 1 빠진 채로 들어 있다', () => {
+  it('WebP: VP8L (lossless) stores two 14-bit values minus 1', () => {
     const w = 1024 - 1
     const h = 768 - 1
     const packed = [
@@ -119,7 +119,7 @@ describe('imageDimensions', () => {
     expect(imageDimensions(vp8l)).toEqual({ width: 1024, height: 768 })
   })
 
-  it('WebP — VP8X (확장) 은 캔버스 크기 - 1 을 24비트로', () => {
+  it('WebP: VP8X (extended) stores canvas size minus 1 in 24 bits', () => {
     const vp8x = bytes(
       'RIFF',
       le32(100),
@@ -134,7 +134,7 @@ describe('imageDimensions', () => {
     expect(imageDimensions(vp8x)).toEqual({ width: 2560, height: 1440 })
   })
 
-  it('BMP — 높이가 음수여도 절댓값', () => {
+  it('BMP: absolute value for a negative height', () => {
     const bmp = bytes(
       'BM',
       le32(0),
@@ -148,7 +148,7 @@ describe('imageDimensions', () => {
     expect(imageDimensions(bmp)).toEqual({ width: 64, height: 48 })
   })
 
-  it('모르는 형식·빈 바이트는 null', () => {
+  it('null for unknown formats and empty bytes', () => {
     expect(imageDimensions(new Uint8Array(0))).toBeNull()
     expect(imageDimensions(bytes('hello world, not an image at all'))).toBeNull()
     expect(
@@ -159,8 +159,7 @@ describe('imageDimensions', () => {
   })
 })
 
-describe('JPEG EXIF 방향 — 세로로 찍어 태그로 돌린 사진은 보이는 크기로', () => {
-  /** SOF0: 원시 4032×3024(가로) */
+describe('JPEG EXIF orientation: a photo turned by its tag reports the visible size', () => {
   const sof0 = [
     0xff,
     0xc0,
@@ -179,7 +178,6 @@ describe('JPEG EXIF 방향 — 세로로 찍어 태그로 돌린 사진은 보�
     0x11,
     1
   ]
-  /** APP1 Exif · TIFF 머리 · IFD0 에 방향 태그 하나 */
   function app1(orientation: number, little = false): number[] {
     const u16 = little ? le16 : be16
     const u32 = little ? le32 : be32
@@ -205,7 +203,7 @@ describe('JPEG EXIF 방향 — 세로로 찍어 태그로 돌린 사진은 보�
     ]
   }
 
-  it('방향 6(시계 90°)·8(반시계 90°)은 가로세로를 바꾼다 — 빅엔디안·리틀엔디안 모두', () => {
+  it('orientations 6 and 8 swap width and height, in both byte orders', () => {
     expect(imageDimensions(bytes([0xff, 0xd8], app1(6), sof0))).toEqual({
       width: 3024,
       height: 4032
@@ -222,7 +220,7 @@ describe('JPEG EXIF 방향 — 세로로 찍어 태그로 돌린 사진은 보�
     }
   })
 
-  it('방향 1·3(뒤집기만)은 그대로, 태그가 없거나 깨져도 원시 크기', () => {
+  it('orientations 1 and 3 keep them, and a missing or broken tag gives the raw size', () => {
     expect(imageDimensions(bytes([0xff, 0xd8], app1(1), sof0))).toEqual({
       width: 4032,
       height: 3024
@@ -232,10 +230,8 @@ describe('JPEG EXIF 방향 — 세로로 찍어 태그로 돌린 사진은 보�
       height: 3024
     })
     expect(imageDimensions(bytes([0xff, 0xd8], sof0))).toEqual({ width: 4032, height: 3024 })
-    // XMP 같은 다른 APP1 은 건너뛴다
     const xmp = [0xff, 0xe1, ...be16(2 + 5), ...'http:'.split('').map((c) => c.charCodeAt(0))]
     expect(imageDimensions(bytes([0xff, 0xd8], xmp, sof0))).toEqual({ width: 4032, height: 3024 })
-    // TIFF 머리가 잘린 Exif — 방향을 모르니 원시 크기
     const broken = [
       0xff,
       0xe1,
@@ -249,7 +245,7 @@ describe('JPEG EXIF 방향 — 세로로 찍어 태그로 돌린 사진은 보�
   })
 })
 
-describe('JPEG EXIF 위치 — SOF 뒤에 와도 읽는다', () => {
+describe('JPEG EXIF position: read even after SOF', () => {
   const sof0 = [
     0xff,
     0xc0,
@@ -287,7 +283,7 @@ describe('JPEG EXIF 위치 — SOF 뒤에 와도 읽는다', () => {
     return [0xff, 0xe1, ...be16(2 + 6 + tiff.length), ...str('Exif\0\0'), ...tiff]
   }
 
-  it('APP1 이 SOF 앞이든 뒤든 같은 크기 — 원시 80×120, 방향 6 이면 보이는 크기 120×80', () => {
+  it('the same size with APP1 before or after SOF: raw 80×120 at orientation 6 shows as 120×80', () => {
     expect(imageDimensions(bytes([0xff, 0xd8], app1(6), sof0, sos))).toEqual({
       width: 120,
       height: 80
@@ -296,14 +292,13 @@ describe('JPEG EXIF 위치 — SOF 뒤에 와도 읽는다', () => {
       width: 120,
       height: 80
     })
-    // SOS 뒤의 것은 메타데이터가 아니다 — 안 읽는다
     expect(imageDimensions(bytes([0xff, 0xd8], sof0, sos, app1(6)))).toEqual({
       width: 80,
       height: 120
     })
   })
 
-  it('방향 태그가 SHORT 하나가 아니면 믿지 않는다', () => {
+  it('does not trust an orientation tag that is not a single SHORT', () => {
     expect(imageDimensions(bytes([0xff, 0xd8], app1(6, 4, 1), sof0, sos))).toEqual({
       width: 80,
       height: 120

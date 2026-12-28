@@ -11,7 +11,6 @@ export default tseslint.config(
       globals: { figma: 'readonly', __html__: 'readonly' }
     },
     rules: {
-      // 메인 스레드에는 DOM·Canvas·fetch·window 가 없다 (PRD C3)
       'no-restricted-globals': [
         'error',
         { name: 'window', message: 'main thread has no DOM (PRD C3)' },
@@ -30,7 +29,6 @@ export default tseslint.config(
     }
   },
   {
-    // 빌드·배포 스크립트는 Node 에서 돈다 (플러그인 런타임 아님)
     files: ['tools/**/*.mjs', '*.mjs', 'build-figma-plugin.ui.js'],
     languageOptions: {
       globals: {
@@ -47,12 +45,10 @@ export default tseslint.config(
       }
     },
     rules: {
-      // HTML 안에 인라인 스크립트를 만들 때 `<\/script>` 는 필수 이스케이프다
       'no-useless-escape': 'off'
     }
   },
   {
-    // build-figma-plugin 이 require 로 읽는 CommonJS 설정 파일
     files: ['build-figma-plugin.ui.js'],
     rules: { '@typescript-eslint/no-require-imports': 'off' }
   },

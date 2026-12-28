@@ -1,8 +1,5 @@
-// 목표 용량 예측 — 원본은 한 번 디코드, 같은 결과는 한 번 인코딩, 채택은 export 와 같은 규칙.
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// 인코딩은 Canvas 가 필요하다 — 결과 크기만 흉내 낸다
 const mocks = vi.hoisted(() => ({
   resizeImage: vi.fn(),
   resizeMany: vi.fn(),
@@ -10,8 +7,6 @@ const mocks = vi.hoisted(() => ({
   cloneBitmap: vi.fn(),
   resizeDecoded: vi.fn(),
   encodePiece: vi.fn(),
-  // Figma 크기 어림은 캔버스가 필요하다. 입력 길이와 다른 값을 줘야 "우리 바이트" 와
-  // "Figma 가 다시 인코딩한 크기" 가 뒤바뀐 것을 테스트가 잡는다 — 절반으로 둔다
   figmaSizeOf: vi.fn(async (bytes: Uint8Array) => Math.round(bytes.length / 2)),
   isPng: vi.fn(() => false)
 }))
@@ -62,7 +57,7 @@ beforeEach(() => {
   mocks.isPng.mockReturnValue(false)
 })
 
-describe('directImageSelections — export와 같은 후보 선택', () => {
+describe('directImageSelections: the same candidates as the export', () => {
   it('retained whole encodings provide the exact candidate bytes', async () => {
     const result = encoded(50_000)
     mocks.resizeImage.mockResolvedValue(result)
@@ -97,9 +92,8 @@ describe('directImageSelections — export와 같은 후보 선택', () => {
   })
 })
 
-describe('ownImageSizes — PDF 안에서 우리 이미지를 알아보는 치수', () => {
-  it('원본을 캐시에 넣을 때 그 치수를 적고, 줄인 출력의 치수도 받는다', () => {
-    // 1×1 GIF — imageHeader 가 읽는 가장 짧은 헤더
+describe('ownImageSizes: dimensions that identify our images in the PDF', () => {
+  it('records dimensions when an original is cached, and those of reduced outputs', () => {
     rememberOriginal(
       'gif',
       new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 2, 0, 0, 0, 0])
@@ -109,15 +103,15 @@ describe('ownImageSizes — PDF 안에서 우리 이미지를 알아보는 치�
     expect([...ownImageSizes()]).toEqual(['1x2', '1280x960'])
   })
 
-  it('실행이 끝나면 비운다 — 다음 문서의 이미지와 섞이면 안 된다', () => {
+  it('cleared after a run, so documents do not mix', () => {
     rememberOwnSize(640, 480)
     forgetOriginals()
     expect([...ownImageSizes()]).toEqual([])
   })
 })
 
-describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
-  it('같은 원본·같은 목표를 31쪽이 쓰면 디코드·인코딩은 한 번, 바이트는 31벌', async () => {
+describe('probeImageBytes: counted per page, encoded once', () => {
+  it('31 pages with the same original and target: one decode and encode, 31 copies of the bytes', async () => {
     rememberOriginal('bg', new Uint8Array(200_000))
     mocks.resizeDecoded.mockResolvedValue(encoded(50_000))
     const items = Array.from({ length: 31 }, () => item('bg', 200_000))
@@ -125,7 +119,7 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
     const result = await probeImageBytes(items, 0.8, true)
 
     expect(result).toEqual({
-      totalBytes: 25_000 * 31, // 50,000 을 Figma 가 다시 인코딩한 크기
+      totalBytes: 25_000 * 31,
       failed: 0,
       cropped: 0,
       recovered: 0
@@ -134,7 +128,7 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
     expect(mocks.resizeDecoded).toHaveBeenCalledTimes(1)
   })
 
-  it('줄이지 않고 그대로 가는 이미지는 Figma 가 다시 인코딩한 크기, 캐시에 없으면 원본 크기', async () => {
+  it("images left alone count at Figma's re-encoded size, or the original size when not cached", async () => {
     rememberOriginal('logo', new Uint8Array(300_000))
     const result = await probeImageBytes(
       [
@@ -145,14 +139,12 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
       0.8,
       true
     )
-    // 그대로 가는 'logo' 는 재인코딩 크기(150,000)로 두 쪽, 캐시에 없는 'gone' 만 원본 크기
     expect(result).toMatchObject({ totalBytes: 150_000 * 2 + 400_000, failed: 1 })
-    // 인코딩은 없지만 원본이 PDF 에서 차지할 크기는 재야 한다
     expect(mocks.decodeImage).not.toHaveBeenCalled()
     expect(mocks.figmaSizeOf).toHaveBeenCalledTimes(1)
   })
 
-  it('줄였는데 커지면 원본으로 센다 — 실제 export 의 keepsOriginal 과 같은 규칙, 조각도 안 본다', async () => {
+  it('counts the original when shrinking makes it larger, as the export does', async () => {
     rememberOriginal('jpg', new Uint8Array(150_000))
     mocks.resizeDecoded.mockResolvedValue({ ...encoded(150_000), changed: false })
     mocks.encodePiece.mockResolvedValue(encoded(1_000))
@@ -161,18 +153,17 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
       0.8,
       true
     )
-    // 원본을 그대로 두기로 했으니 원본 파일 크기(150,000)가 아니라 그 재인코딩 크기로 센다
     expect(result).toMatchObject({ totalBytes: 75_000, cropped: 0 })
   })
 
-  it('PNG 로 남긴 출력도 같은 규칙으로 더한다', async () => {
+  it('adds outputs kept as PNG by the same rule', async () => {
     rememberOriginal('png', new Uint8Array(500_000))
     mocks.resizeDecoded.mockResolvedValue(encoded(120_000, 'image/png'))
     const result = await probeImageBytes([item('png', 500_000)], 0.8, true)
     expect(result).toMatchObject({ totalBytes: 60_000 })
   })
 
-  it('같은 원본을 쪽마다 다르게 쓰면 쪽마다 따로 — 조각 쪽은 조각, 전체 쪽은 W₀. 조각은 원본 디코드 한 번에', async () => {
+  it('counts per page when pages use one original differently: pieces or whole (W₀), with one decode', async () => {
     rememberOriginal('photo', new Uint8Array(3_000_000))
     mocks.resizeDecoded.mockResolvedValue(encoded(500_000))
     mocks.encodePiece.mockResolvedValue(encoded(200_000))
@@ -200,11 +191,11 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
       recovered: 0
     })
     expect(mocks.decodeImage).toHaveBeenCalledTimes(1)
-    expect(mocks.encodePiece).toHaveBeenCalledTimes(1) // 같은 조각은 한 번
+    expect(mocks.encodePiece).toHaveBeenCalledTimes(1)
     expect(mocks.resizeDecoded).toHaveBeenCalledTimes(1)
   })
 
-  it('조각 합이 최소 절감에 못 미치면 W₀ 로 센다 — export 와 같은 chooseCrop', async () => {
+  it('counts W₀ when pieces save too little, with the same chooseCrop as the export', async () => {
     rememberOriginal('photo', new Uint8Array(3_000_000))
     mocks.resizeDecoded.mockResolvedValue(encoded(500_000))
     mocks.encodePiece.mockResolvedValue(
@@ -218,7 +209,7 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
     expect(result).toMatchObject({ totalBytes: 250_000, cropped: 0 })
   })
 
-  it('조각 인코딩이 실패하면 W₀ 로 센다 — export 의 복구와 같은 규칙, recovered 로', async () => {
+  it('counts W₀ when encoding a piece fails, and marks it recovered', async () => {
     rememberOriginal('photo', new Uint8Array(3_000_000))
     mocks.resizeDecoded.mockResolvedValue(encoded(500_000))
     mocks.encodePiece.mockRejectedValue(new Error('canvas'))
@@ -235,9 +226,8 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
     })
   })
 
-  it('정하기는 우리 바이트로, 더하기는 Figma 크기로 — 조각 채택 여부가 재인코딩 크기에 휘둘리지 않는다', async () => {
+  it('decides by our bytes and adds up Figma sizes', async () => {
     rememberOriginal('photo', new Uint8Array(3_000_000))
-    // 우리 바이트로는 조각 합(400,000)이 W₀(500,000)보다 20% 작아 채택된다
     mocks.resizeDecoded.mockResolvedValue(encoded(500_000))
     mocks.encodePiece.mockResolvedValue(encoded(400_000))
     const result = await probeImageBytes(
@@ -248,7 +238,7 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
     expect(result).toMatchObject({ totalBytes: 200_000, cropped: 1 })
   })
 
-  it('원본이 PDF 에서 차지할 크기는 실행 내내 한 번만 잰다', async () => {
+  it("measures the original's size in the PDF once per run", async () => {
     rememberOriginal('logo', new Uint8Array(300_000))
     const items = [item('logo', 300_000, { skip: true })]
 
@@ -263,7 +253,7 @@ describe('probeImageBytes — 쪽마다 센다, 인코딩은 한 번', () => {
     expect(mocks.figmaSizeOf).toHaveBeenCalledTimes(2)
   })
 
-  it('목표가 둘이면 앞은 복사본, 마지막은 원본 비트맵을 그대로 쓴다', async () => {
+  it('with two targets, the first gets a copy and the last the original bitmap', async () => {
     rememberOriginal('photo', new Uint8Array(3_000_000))
     mocks.resizeDecoded.mockResolvedValue(encoded(500_000))
     await probeImageBytes(

@@ -100,8 +100,6 @@ full-document export and avoids stressing Figma's asynchronous image renderer fo
 
 The repository intentionally includes the investigation that led to the shipping path:
 
-- `docs/PDF-DIRECT.md` — first feasibility experiment;
-- `docs/PDF-DIRECT-SECOND.md` — controlled iframe and lossless-JPEG experiments;
 - `tools/pdf-direct-probe/` — isolated development plugin and analysis utilities;
 - `tests/pdfDirectProbe.test.ts` — preservation and rejection tests for that probe;
 - `src/ui/pdfDirect.ts` and `tests/pdfDirect.test.ts` — the guarded product implementation.

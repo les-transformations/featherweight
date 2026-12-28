@@ -1,7 +1,7 @@
 name: Release
 
-# 태그를 밀면 패키지를 만들어 Release 에 붙인다.
-#   npm version patch   → package.json 갱신 + v0.1.1 태그
+# Pushing a v* tag builds the zip and attaches it to a release.
+#   npm version patch   updates package.json and adds the tag
 #   git push --follow-tags
 on:
   push:
@@ -23,13 +23,12 @@ jobs:
 
       - run: npm ci
 
-      # 태그와 package.json 버전이 어긋나면 잘못된 이름의 zip 이 나간다
-      - name: 태그와 package.json 버전 대조
+      - name: Check that the tag matches package.json
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           PKG="$(node -p "require('./package.json').version")"
           if [ "$TAG" != "$PKG" ]; then
-            echo "태그 v$TAG 와 package.json $PKG 가 다르다" >&2
+            echo "Tag v$TAG does not match package.json $PKG" >&2
             exit 1
           fi
 
@@ -41,7 +40,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*.zip
-          # zip 이 안 나왔는데 빈 릴리즈가 나가는 것보다 실패가 낫다
+          # Fail rather than publish a release without the zip
           fail_on_unmatched_files: true
           body: |
             Download `featherweight-suraasa.zip`, unzip it and keep the folder somewhere permanent.

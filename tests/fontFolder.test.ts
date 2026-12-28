@@ -20,20 +20,20 @@ const file = (
 const HEAVY = { family: 'SUIT', style: 'Heavy', weight: 900, italic: false }
 
 describe('looksLikeFamily', () => {
-  it('파일명에 family 가 들어 있으면 후보다 — 대소문자·구분자는 무시', () => {
+  it('a file whose name contains the family is a candidate, ignoring case and separators', () => {
     expect(looksLikeFamily('SUIT-Heavy.ttf', 'SUIT')).toBe(true)
     expect(looksLikeFamily('suit_heavy.TTF', 'SUIT')).toBe(true)
     expect(looksLikeFamily('Pretendard-Bold.ttf', 'SUIT')).toBe(false)
   })
 
-  it('가변 패밀리 이름의 꼬리는 떼고 본다', () => {
+  it('drops the suffix of variable family names', () => {
     expect(staticFamily('Pretendard Variable')).toBe('Pretendard')
     expect(looksLikeFamily('Pretendard-SemiBold.ttf', 'Pretendard Variable')).toBe(true)
   })
 })
 
 describe('pickFontFile', () => {
-  it('family 와 style 이 정확히 맞는 파일', () => {
+  it('a file that matches family and style exactly', () => {
     const pick = pickFontFile(HEAVY, [
       file('SUIT-Bold.ttf', 'SUIT', 'Bold', 700, false),
       file('SUIT-Heavy.ttf', 'SUIT', 'Heavy', 900, false)
@@ -41,12 +41,12 @@ describe('pickFontFile', () => {
     expect(pick?.fileName).toBe('SUIT-Heavy.ttf')
   })
 
-  it('옛 4-패밀리 이름("SUIT Heavy" / "Regular")도 알아본다', () => {
+  it('recognises old four-style names ("SUIT Heavy" / "Regular")', () => {
     const pick = pickFontFile(HEAVY, [file('SUIT-Heavy.ttf', 'SUIT Heavy', 'Regular', 900, false)])
     expect(pick?.fileName).toBe('SUIT-Heavy.ttf')
   })
 
-  it('style 이름이 달라도 굵기·기울기가 맞으면 고른다 — 정확 일치가 있으면 그쪽이 먼저', () => {
+  it('accepts another style name when weight and slant match, after exact matches', () => {
     const byWeight = pickFontFile(HEAVY, [file('SUIT-Black.ttf', 'SUIT', 'Black', 900, false)])
     expect(byWeight?.fileName).toBe('SUIT-Black.ttf')
 
@@ -57,14 +57,14 @@ describe('pickFontFile', () => {
     expect(exactLater?.fileName).toBe('SUIT-Heavy.ttf')
   })
 
-  it('기울기가 다르면 굵기가 같아도 안 고른다', () => {
+  it('never picks a different slant, even at the same weight', () => {
     const pick = pickFontFile(HEAVY, [
       file('SUIT-HeavyItalic.ttf', 'SUIT', 'Heavy Italic', 900, true)
     ])
     expect(pick).toBeUndefined()
   })
 
-  it('가변 패밀리로 부른 폰트에 static 파일을 맞춘다', () => {
+  it('matches a static file to a font named after its variable family', () => {
     const pick = pickFontFile(
       { family: 'Pretendard Variable', style: 'SemiBold', weight: 600, italic: false },
       [file('Pretendard-SemiBold.ttf', 'Pretendard', 'SemiBold', 600, false)]
@@ -72,21 +72,21 @@ describe('pickFontFile', () => {
     expect(pick?.fileName).toBe('Pretendard-SemiBold.ttf')
   })
 
-  it('다른 family 는 절대 대신 넣지 않는다', () => {
+  it('never substitutes another family', () => {
     expect(
       pickFontFile(HEAVY, [file('Nexa-Heavy.ttf', 'Nexa', 'Heavy', 900, false)])
     ).toBeUndefined()
   })
 })
 
-describe('normalizeName — 허용한 표기 차이만 지운다', () => {
-  it('대소문자·공백·하이픈·밑줄만 무시한다', () => {
+describe('normalizeName: removes only the allowed spelling differences', () => {
+  it('ignores only case, spaces, hyphens and underscores', () => {
     expect(normalizeName('Semi Bold')).toBe(normalizeName('SemiBold'))
     expect(normalizeName('semi-bold')).toBe(normalizeName('Semi_Bold'))
     expect(normalizeName('Nanum Gothic')).toBe(normalizeName('NanumGothic'))
   })
 
-  it('그 밖의 글자는 남긴다 — 다른 이름이 같은 키로 뭉치면 안 된다', () => {
+  it('keeps other letters, so different names do not merge', () => {
     expect(normalizeName('游ゴシック')).not.toBe(normalizeName('ヒラギノ角ゴ'))
     expect(normalizeName('游ゴシック')).not.toBe('')
     expect(normalizeName('A.B')).not.toBe(normalizeName('AB'))
@@ -97,7 +97,7 @@ describe('normalizeName — 허용한 표기 차이만 지운다', () => {
 describe('rankFontFiles', () => {
   const target = { family: 'Helvetica Neue', style: 'Bold', weight: 700, italic: false }
 
-  it('정확 일치 → 옛 이름 → 굵기·기울기 순으로 늘어놓고, 같은 등급은 넘어온 순서', () => {
+  it('exact, then old name, then weight and slant, in the given order within a tier', () => {
     const exactA = file('a.ttf', 'Helvetica Neue', 'Bold', 700)
     const legacy = file('b.ttf', 'Helvetica Neue Bold', 'Regular', 700)
     const byWeight = file('c.ttf', 'Helvetica Neue', 'Heavy', 700, false)
@@ -108,7 +108,7 @@ describe('rankFontFiles', () => {
     ).toEqual(['a.ttf', 'd.ttf', 'b.ttf', 'c.ttf'])
   })
 
-  it('아무것도 안 맞으면 빈 배열', () => {
+  it('empty when nothing matches', () => {
     expect(rankFontFiles(target, [file('e.ttf', 'Helvetica', 'Bold', 700)])).toEqual([])
   })
 })

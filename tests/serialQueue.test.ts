@@ -7,7 +7,7 @@ function defer(ms: number): Promise<void> {
 }
 
 describe('createSerialQueue', () => {
-  it('작업이 겹치지 않는다', async () => {
+  it('jobs do not overlap', async () => {
     const queue = createSerialQueue()
     let running = 0
     let maxConcurrent = 0
@@ -23,11 +23,10 @@ describe('createSerialQueue', () => {
     expect(maxConcurrent).toBe(1)
   })
 
-  it('넘긴 순서대로 실행한다 — 나중 것이 앞의 결과를 본다', async () => {
+  it('runs in the given order, and later jobs see earlier results', async () => {
     const queue = createSerialQueue()
     const log: string[] = []
 
-    // 실제 버그 재현: 읽고→기다리고→쓰는 작업 4개
     let store: string[] = []
     const save = (name: string, delay: number) =>
       queue(async () => {
@@ -40,10 +39,10 @@ describe('createSerialQueue', () => {
     await Promise.all([save('R', 12), save('S', 8), save('B', 4), save('EB', 1)])
 
     expect(log).toEqual(['R', 'S', 'B', 'EB'])
-    expect(store).toEqual(['R', 'S', 'B', 'EB']) // 큐가 없으면 첫 항목이 사라진다
+    expect(store).toEqual(['R', 'S', 'B', 'EB'])
   })
 
-  it('앞 작업이 실패해도 뒤 작업은 돈다', async () => {
+  it('later jobs run even when one fails', async () => {
     const queue = createSerialQueue()
     const done: string[] = []
 
@@ -59,7 +58,7 @@ describe('createSerialQueue', () => {
     expect(done).toEqual(['ok'])
   })
 
-  it('각 호출자는 자기 결과를 받는다', async () => {
+  it('each caller gets its own result', async () => {
     const queue = createSerialQueue()
     const results = await Promise.all([
       queue(async () => 1),

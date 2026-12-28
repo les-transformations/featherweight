@@ -1,13 +1,3 @@
-// 텍스트 파이프라인 끝까지 — 실제 Figma SVG 픽스처 + CDN 에서 받은 실제 폰트로
-// PDF 를 만들어 본다. 네트워크를 쓰므로 기본으로는 돌지 않는다.
-//
-//   npm run verify:catalog   (fontCatalog.net 과 같이 돈다)
-//
-// Figma 안에서만 되는 것(좌표 정합 육안 확인, clientStorage, 실제 export)은 여기서
-// 못 본다 — 이 테스트가 보는 것은 "검증→임베드→드로잉→저장" 사슬이 실물 재료로
-// 끊기지 않는가다. PIPELINE_PDF_OUT 에 경로를 주면 결과 PDF 를 그 자리에 남긴다
-// (pdffonts / pdftotext 로 열어 보는 용도).
-
 import { writeFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { PDFDocument } from 'pdf-lib'
@@ -28,7 +18,6 @@ const enabled = process.env.CATALOG_NET === '1'
 const parseXml = (svg: string): Document =>
   new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document
 
-/** 카탈로그 주소에서 실제 바이트를 받아 온다 — 플러그인의 fetchFromCatalog 와 같은 경로 */
 async function lookupFromCatalog(ref: FontRef): Promise<Uint8Array | undefined> {
   const entry = catalogEntry(ref)
   if (entry === undefined) return undefined
@@ -54,7 +43,6 @@ function segment(style: string, start: number, end: number): TextSegment {
   }
 }
 
-/** 픽스처 4개 = 실물 덤프 구조의 Regular · Bold · ExtraBold 세 굵기 */
 function sources(): TextRunSource[] {
   return [
     {
@@ -66,21 +54,22 @@ function sources(): TextRunSource[] {
     },
     {
       nodeId: 's2',
-      characters: '굵은 제목 확인',
+      characters: '\uad75\uc740 \uc81c\ubaa9 \ud655\uc778',
       svg: BOLD_HEADING,
       offset: { x: 40, y: 80 },
       segments: [segment('Bold', 0, 7)]
     },
     {
       nodeId: 's3',
-      characters: '[ 아주 굵게 AB ]',
+      characters: '[ \uc544\uc8fc \uad75\uac8c AB ]',
       svg: EXTRABOLD_HEADING,
       offset: { x: 40, y: 120 },
       segments: [segment('ExtraBold', 0, 10)]
     },
     {
       nodeId: 's4',
-      characters: '업무 효율화  2030세대 비중\n인력 충원\n\n2인 개발자 TF',
+      characters:
+        '\uc5c5\ubb34 \ud6a8\uc728\ud654  2030\uc138\ub300 \ube44\uc911\n\uc778\ub825 \ucda9\uc6d0\n\n2\uc778 \uac1c\ubc1c\uc790 TF',
       svg: MULTI_LINE_WITH_BREAKS,
       offset: { x: 40, y: 200 },
       segments: [segment('Regular', 0, 30)]
@@ -88,7 +77,7 @@ function sources(): TextRunSource[] {
   ]
 }
 
-describe.runIf(enabled)('텍스트 파이프라인 실검증', () => {
+describe.runIf(enabled)('text pipeline with real files', () => {
   let bytes: Uint8Array
   let drawn: number
   let fallbacks: Array<{ nodeId: string; reason: unknown }>
@@ -108,23 +97,23 @@ describe.runIf(enabled)('텍스트 파이프라인 실검증', () => {
     if (out !== undefined && out !== '') writeFileSync(out, bytes)
   }, 120_000)
 
-  it('픽스처 4개 전부 그려진다 — fallback 0', () => {
+  it('draws all four fixtures without a fallback', () => {
     expect(fallbacks).toEqual([])
     expect(drawn).toBe(4)
   })
 
-  it('서브셋 임베드라 결과가 가볍다 (원본 폰트 3벌 ≈ 7.7MB)', () => {
+  it('stays light because fonts are subset (3 originals ≈ 7.7MB)', () => {
     expect(bytes.length).toBeLessThan(300_000)
   })
 
-  it('만들어진 PDF 가 다시 열린다', async () => {
+  it('the finished PDF opens again', async () => {
     const reopened = await PDFDocument.load(bytes)
     expect(reopened.getPageCount()).toBe(1)
   })
 })
 
-describe.runIf(!enabled)('텍스트 파이프라인 실검증 (건너뜀)', () => {
-  it('CATALOG_NET=1 로 실행해야 실제 검증이 돈다', () => {
+describe.runIf(!enabled)('text pipeline with real files (skipped)', () => {
+  it('needs CATALOG_NET=1 to run the real check', () => {
     expect(sources()).toHaveLength(4)
   })
 })

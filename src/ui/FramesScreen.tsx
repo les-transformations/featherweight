@@ -1,5 +1,3 @@
-// 순서·제외 화면 — 정렬, 끌어서 순서 바꾸기, 빼기와 되살리기.
-
 import { Button, IconArrow16, Muted, Text, VerticalSpace } from '@create-figma-plugin/ui'
 import { emit } from '@create-figma-plugin/utilities'
 import { Fragment, JSX } from 'preact'
@@ -17,9 +15,6 @@ type Props = {
 export function FramesScreen({ order, disabled }: Props): JSX.Element {
   return (
     <Fragment>
-      {/* 기준 하나와 방향 하나. 넷 × 뒤집기를 여덟 칸으로 늘어놓으면 고를 수 없다.
-          손으로 옮기면 기준이 "직접" 이 되고 되돌리기가 나타난다 — 상태에 이름이 없으면
-          왜 정렬 버튼이 안 먹는지 알 수 없다 */}
       <div class="sortBar">
         <span class="sortLabel">
           <Text>

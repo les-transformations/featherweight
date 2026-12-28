@@ -22,27 +22,27 @@ const parseXml = (svg: string): Document =>
   new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document
 
 const SINGLE_LINE = `<svg width="200" height="30" xmlns="http://www.w3.org/2000/svg">
-<text fill="#1A1A1A" xml:space="preserve" style="white-space: pre" font-family="Pretendard Variable" font-size="14" font-weight="600" letter-spacing="0em"><tspan x="0" y="13.5">김철수</tspan></text>
+<text fill="#1A1A1A" xml:space="preserve" style="white-space: pre" font-family="Pretendard Variable" font-size="14" font-weight="600" letter-spacing="0em"><tspan x="0" y="13.5">\uae40\ucca0\uc218</tspan></text>
 </svg>`
 
 const MULTI_LINE = `<svg width="400" height="60" xmlns="http://www.w3.org/2000/svg">
-<text fill="black" font-family="Pretendard Variable" font-size="12" font-weight="400" letter-spacing="0em"><tspan x="0" y="11.5">첫 줄</tspan><tspan x="0" y="31.5">둘째 줄</tspan></text>
+<text fill="black" font-family="Pretendard Variable" font-size="12" font-weight="400" letter-spacing="0em"><tspan x="0" y="11.5">\uccab \uc904</tspan><tspan x="0" y="31.5">\ub458\uc9f8 \uc904</tspan></text>
 </svg>`
 
 const MIXED_STYLE = `<svg width="400" height="30" xmlns="http://www.w3.org/2000/svg">
-<text fill="#000000" font-family="Pretendard Variable" font-size="12" font-weight="700"><tspan x="0" y="11.5">굵게</tspan></text>
-<text fill="#888888" font-family="Pretendard Variable" font-size="12" font-weight="400"><tspan x="40" y="11.5">보통</tspan></text>
+<text fill="#000000" font-family="Pretendard Variable" font-size="12" font-weight="700"><tspan x="0" y="11.5">\uad75\uac8c</tspan></text>
+<text fill="#888888" font-family="Pretendard Variable" font-size="12" font-weight="400"><tspan x="40" y="11.5">\ubcf4\ud1b5</tspan></text>
 </svg>`
 
 const LETTER_SPACING = `<svg width="400" height="30" xmlns="http://www.w3.org/2000/svg">
-<text fill="#000" font-family="Pretendard Variable" font-size="20" font-weight="400" letter-spacing="-0.02em"><tspan x="12.5" y="19">가운데</tspan></text>
+<text fill="#000" font-family="Pretendard Variable" font-size="20" font-weight="400" letter-spacing="-0.02em"><tspan x="12.5" y="19">\uac00\uc6b4\ub370</tspan></text>
 </svg>`
 
 describe('parseSvgText', () => {
-  it('한 줄을 run 하나로 만든다', () => {
+  it('one line becomes one run', () => {
     const runs = parseSvgText(SINGLE_LINE, parseXml)
     expect(runs).toHaveLength(1)
-    expect(runs[0].text).toBe('김철수')
+    expect(runs[0].text).toBe('\uae40\ucca0\uc218')
     expect(runs[0].x).toBe(0)
     expect(runs[0].y).toBe(13.5)
     expect(runs[0].fontSize).toBe(14)
@@ -50,13 +50,13 @@ describe('parseSvgText', () => {
     expect(runs[0].fontFamily).toBe('Pretendard Variable')
   })
 
-  it('줄마다 run 을 만들고 baseline y 를 그대로 쓴다', () => {
+  it('a run per line with its own baseline y', () => {
     const runs = parseSvgText(MULTI_LINE, parseXml)
-    expect(runs.map((run) => run.text)).toEqual(['첫 줄', '둘째 줄'])
+    expect(runs.map((run) => run.text)).toEqual(['\uccab \uc904', '\ub458\uc9f8 \uc904'])
     expect(runs.map((run) => run.y)).toEqual([11.5, 31.5])
   })
 
-  it('text 가 여러 개면 스타일이 각각 유지된다', () => {
+  it('several text elements keep their own style', () => {
     const runs = parseSvgText(MIXED_STYLE, parseXml)
     expect(runs).toHaveLength(2)
     expect(runs[0].fontWeight).toBe(700)
@@ -65,44 +65,44 @@ describe('parseSvgText', () => {
     expect(runs[1].fill.r).toBeCloseTo(0x88 / 255, 5)
   })
 
-  it('자간을 px 로 환산한다', () => {
+  it('converts letter spacing to px', () => {
     const runs = parseSvgText(LETTER_SPACING, parseXml)
     expect(runs[0].letterSpacing).toBeCloseTo(-0.4, 5) // -0.02em × 20px
     expect(runs[0].x).toBe(12.5)
   })
 
-  it('tspan 이 없으면 text 자체를 읽는다', () => {
+  it('reads the text element itself without a tspan', () => {
     const runs = parseSvgText(
-      '<svg xmlns="http://www.w3.org/2000/svg"><text x="3" y="10" font-size="11">직접</text></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><text x="3" y="10" font-size="11">\uc9c1\uc811</text></svg>',
       parseXml
     )
     expect(runs).toHaveLength(1)
-    expect(runs[0].text).toBe('직접')
+    expect(runs[0].text).toBe('\uc9c1\uc811')
     expect(runs[0].y).toBe(10)
   })
 
-  it('tspan 에 x 가 없으면 text 의 x 를 물려받는다', () => {
+  it('a tspan without x inherits it from the text', () => {
     const runs = parseSvgText(
-      '<svg xmlns="http://www.w3.org/2000/svg"><text x="7" font-size="11"><tspan y="10">이어짐</tspan></text></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><text x="7" font-size="11"><tspan y="10">\uc774\uc5b4\uc9d0</tspan></text></svg>',
       parseXml
     )
     expect(runs[0].x).toBe(7)
   })
 
-  it('빈 tspan 은 버린다', () => {
+  it('drops empty tspans', () => {
     const runs = parseSvgText(
-      '<svg xmlns="http://www.w3.org/2000/svg"><text><tspan x="0" y="1"></tspan><tspan x="0" y="2">있음</tspan></text></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><text><tspan x="0" y="1"></tspan><tspan x="0" y="2">\uc788\uc74c</tspan></text></svg>',
       parseXml
     )
     expect(runs).toHaveLength(1)
   })
 
-  it('텍스트가 없는 SVG 는 빈 배열', () => {
+  it('empty for an SVG without text', () => {
     const runs = parseSvgText('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>', parseXml)
     expect(runs).toEqual([])
   })
 
-  it('구조가 예상과 다르면 빈 배열 — 그 노드는 아웃라인으로 남는다', () => {
+  it('empty for an unexpected structure, so the node stays outlined', () => {
     expect(
       parseSvgText('not xml at all', () => {
         throw new Error('parse error')
@@ -112,7 +112,7 @@ describe('parseSvgText', () => {
 })
 
 describe('parseWeight', () => {
-  it('숫자와 키워드를 모두 읽는다', () => {
+  it('reads numbers and keywords', () => {
     expect(parseWeight('600')).toBe(600)
     expect(parseWeight('bold')).toBe(700)
     expect(parseWeight('normal')).toBe(400)
@@ -121,16 +121,16 @@ describe('parseWeight', () => {
 })
 
 describe('parseLetterSpacing', () => {
-  it('em 은 폰트 크기를 곱한다', () => {
+  it('em is multiplied by the font size', () => {
     expect(parseLetterSpacing('0.05em', 20, 0)).toBeCloseTo(1, 5)
   })
 
-  it('px 은 그대로', () => {
+  it('px as it is', () => {
     expect(parseLetterSpacing('2px', 20, 0)).toBe(2)
     expect(parseLetterSpacing('2', 20, 0)).toBe(2)
   })
 
-  it('없으면 물려받은 값', () => {
+  it('the inherited value when missing', () => {
     expect(parseLetterSpacing(null, 20, 3)).toBe(3)
   })
 })
@@ -140,7 +140,7 @@ describe('parseColor', () => {
     expect(parseColor('#FF8000')).toEqual({ r: 1, g: 128 / 255, b: 0 })
   })
 
-  it('#rgb 축약형', () => {
+  it('#rgb shorthand', () => {
     expect(parseColor('#f80')).toEqual({ r: 1, g: 136 / 255, b: 0 })
   })
 
@@ -148,27 +148,26 @@ describe('parseColor', () => {
     expect(parseColor('rgb(255, 0, 0)')).toEqual({ r: 1, g: 0, b: 0 })
   })
 
-  it('none 은 null', () => {
+  it('null for none', () => {
     expect(parseColor('none')).toBeNull()
   })
 
-  it('모르는 값은 null', () => {
+  it('null for an unknown value', () => {
     expect(parseColor('hotpink')).toBeNull()
   })
 })
 
 describe('codePointsOf', () => {
-  it('중복 없이 코드포인트를 모은다', () => {
+  it('collects code points without duplicates', () => {
     const runs = parseSvgText(MULTI_LINE, parseXml)
     const points = codePointsOf(runs)
-    expect(points).toContain('첫'.codePointAt(0))
+    expect(points).toContain('\uccab'.codePointAt(0))
     expect(new Set(points).size).toBe(points.length)
   })
 })
 
-// ── 스파이크 S3: Figma 가 실제로 내보낸 구조 ──────────────────────────────
-describe('실물 SVG (S3 픽스처)', () => {
-  it('한 줄 — 좌표와 자간을 그대로 읽는다', () => {
+describe('real SVG (S3 fixtures)', () => {
+  it('one line: reads position and letter spacing as they are', () => {
     const runs = parseSvgText(REAL_SINGLE_LINE, parseXml)
     expect(runs).toHaveLength(1)
     expect(runs[0].text).toBe('1  /  5')
@@ -178,7 +177,7 @@ describe('실물 SVG (S3 픽스처)', () => {
     expect(runs[0].letterSpacing).toBeCloseTo(-0.06, 5) // -0.01em × 6px
   })
 
-  it('fill="black" 을 검정으로 읽는다', () => {
+  it('reads fill="black" as black', () => {
     const runs = parseSvgText(REAL_SINGLE_LINE, parseXml)
     expect(runs[0].fill).toEqual({ r: 0, g: 0, b: 0 })
   })
@@ -191,25 +190,24 @@ describe('실물 SVG (S3 픽스처)', () => {
     expect(parseSvgText(EXTRABOLD_HEADING, parseXml)[0].fontWeight).toBe(800)
   })
 
-  it('font-weight 가 없으면 400', () => {
+  it('400 without a font-weight', () => {
     expect(parseSvgText(REAL_SINGLE_LINE, parseXml)[0].fontWeight).toBe(400)
   })
 
-  it('tspan 안의 줄바꿈 찌꺼기를 지운다 — 이게 첫 내보내기를 망가뜨렸다', () => {
+  it('removes line breaks left inside a tspan', () => {
     const runs = parseSvgText(MULTI_LINE_WITH_BREAKS, parseXml)
     for (const run of runs) {
       expect(run.text).not.toMatch(/[\r\n\u2028\u2029]/)
     }
   })
 
-  it('줄바꿈만 있던 tspan 은 사라진다', () => {
+  it('a tspan with only a line break disappears', () => {
     const runs = parseSvgText(MULTI_LINE_WITH_BREAKS, parseXml)
-    // 5개 tspan 중 LF 하나뿐인 줄(y=37.4883)은 빠진다
     expect(runs).toHaveLength(4)
     expect(runs.map((run) => run.y)).toEqual([7.48828, 17.4883, 27.4883, 47.4883])
   })
 
-  it('줄마다 baseline y 가 다르다 — 우리가 조판하지 않는다', () => {
+  it('each line has its own baseline y, because we do not lay out text', () => {
     const runs = parseSvgText(MULTI_LINE_WITH_BREAKS, parseXml)
     expect(new Set(runs.map((run) => run.y)).size).toBe(runs.length)
     expect(runs.every((run) => run.x === 0)).toBe(true)
@@ -217,42 +215,44 @@ describe('실물 SVG (S3 픽스처)', () => {
 })
 
 describe('normalizeText', () => {
-  it('분해형 한글을 완성형으로 합친다 — 폰트에 자모 글리프가 없다', () => {
-    const decomposed = '개발'.normalize('NFD')
-    expect(decomposed.length).toBe(5) // ᄀ ᅢ ᄇ ᅡ ᆯ
-    expect(normalizeText(decomposed)).toBe('개발')
+  it('composes decomposed Hangul, because fonts lack the separate letters', () => {
+    const decomposed = '\uac1c\ubc1c'.normalize('NFD')
+    expect(decomposed.length).toBe(5)
+    expect(normalizeText(decomposed)).toBe('\uac1c\ubc1c')
     expect(normalizeText(decomposed).length).toBe(2)
   })
 
-  it('줄바꿈도 같이 지운다', () => {
-    expect(normalizeText('개발\n'.normalize('NFD'))).toBe('개발')
+  it('removes line breaks too', () => {
+    expect(normalizeText('\uac1c\ubc1c\n'.normalize('NFD'))).toBe('\uac1c\ubc1c')
   })
 
-  it('이미 완성형이면 그대로', () => {
-    expect(normalizeText('개발')).toBe('개발')
+  it('unchanged when already composed', () => {
+    expect(normalizeText('\uac1c\ubc1c')).toBe('\uac1c\ubc1c')
   })
 })
 
 describe('stripLineBreaks', () => {
-  it('LF·CR·U+2028·U+2029 를 지운다', () => {
-    expect(stripLineBreaks('가\n나\r다\u2028라\u2029마')).toBe('가나다라마')
+  it('removes LF, CR, U+2028 and U+2029', () => {
+    expect(stripLineBreaks('\uac00\n\ub098\r\ub2e4\u2028\ub77c\u2029\ub9c8')).toBe(
+      '\uac00\ub098\ub2e4\ub77c\ub9c8'
+    )
   })
 
-  it('일반 공백은 남긴다', () => {
+  it('keeps ordinary spaces', () => {
     expect(stripLineBreaks('1  /  5')).toBe('1  /  5')
   })
 })
 
-describe('parseSvgText — 감싼 <g opacity>', () => {
-  it('레이어 불투명도가 <g opacity> 로 오면 run 에 곱해 싣는다 — 겹겹이면 전부 곱한다', () => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><g opacity="0.5"><g opacity="0.5"><text fill="black" fill-opacity="0.8" font-family="A" font-size="12" font-weight="400"><tspan x="0" y="10">가</tspan></text></g></g></svg>`
+describe('parseSvgText: wrapping <g opacity>', () => {
+  it('layer opacity on <g opacity> multiplies into the run, for every level', () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><g opacity="0.5"><g opacity="0.5"><text fill="black" fill-opacity="0.8" font-family="A" font-size="12" font-weight="400"><tspan x="0" y="10">\uac00</tspan></text></g></g></svg>`
     const runs = parseSvgText(svg, parseXml)
     expect(runs).toHaveLength(1)
     expect(runs[0].opacity).toBeCloseTo(0.2)
   })
 
-  it('감싼 요소에 opacity 가 없으면 그대로 1', () => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><g><text fill="black" font-family="A" font-size="12" font-weight="400"><tspan x="0" y="10">가</tspan></text></g></svg>`
+  it('stays 1 when the wrapper has no opacity', () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><g><text fill="black" font-family="A" font-size="12" font-weight="400"><tspan x="0" y="10">\uac00</tspan></text></g></svg>`
     expect(parseSvgText(svg, parseXml)[0].opacity).toBe(1)
   })
 })

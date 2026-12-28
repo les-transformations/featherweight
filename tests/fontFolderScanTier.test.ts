@@ -1,4 +1,3 @@
-// 재검토에서 재현된 두 결함의 회귀 테스트 — 매칭 등급이 판보다 먼저이고, 깨진 face 는 "없음" 이 아니다.
 import { describe, expect, it, vi } from 'vitest'
 
 type FakeFace = {
@@ -81,8 +80,8 @@ const usage = (family: string, style: string, weight: number, size?: number): Fo
 
 const progress = (): void => undefined
 
-describe('findFontFiles — 매칭 등급이 판보다 먼저다', () => {
-  it('굵기만 같은 다른 이름(Book)의 새 판이 이름이 정확한 Regular 의 옛 판을 이기지 않는다', async () => {
+describe('findFontFiles: the match tier comes before the version', () => {
+  it('a newer Book with the same weight does not beat an older exact Regular', async () => {
     const regular = fakeFile('Example-Regular.ttf', [
       { family: 'Example', subfamily: 'Regular', weight: 400, italic: false, version: '1.0' }
     ])
@@ -97,11 +96,11 @@ describe('findFontFiles — 매칭 등급이 판보다 먼저다', () => {
       const found = result.found.get(k('Example', 'Regular'))
       expect(found?.fileName).toBe('Example-Regular.ttf')
       expect(found?.tier).toBe(0)
-      expect(found?.alternatives).toBe(0) // 굵기만 같은 Book 은 정확한 이름의 대안이 아니다
+      expect(found?.alternatives).toBe(0)
     }
   })
 
-  it('정확한 이름이 없을 때만 굵기가 같은 다른 스타일을 쓴다', async () => {
+  it('uses another style of the same weight only without an exact name', async () => {
     const files = [
       fakeFile('Example-Book.ttf', [
         { family: 'Example', subfamily: 'Book', weight: 400, italic: false }
@@ -113,7 +112,7 @@ describe('findFontFiles — 매칭 등급이 판보다 먼저다', () => {
     expect(found?.tier).toBe(2)
   })
 
-  it('같은 등급·같은 점수면 먼저 읽은 파일을 둔다', async () => {
+  it('keeps the first file read when tier and score are equal', async () => {
     const a = fakeFile('Example-A.ttf', [
       { family: 'Example', subfamily: 'Regular', weight: 400, italic: false, version: '1.0' }
     ])
@@ -133,8 +132,8 @@ describe('findFontFiles — 매칭 등급이 판보다 먼저다', () => {
   })
 })
 
-describe('findFontFiles — 컬렉션 안의 깨진 face', () => {
-  it('찾던 서체의 face 가 깨졌으면 "없음" 이 아니라 검사 미완료다', async () => {
+describe('findFontFiles: a broken face in a collection', () => {
+  it('not fully checked, rather than missing, when the wanted face is broken', async () => {
     const files = [
       fakeFile('Mixed.ttc', [
         { family: 'Other', subfamily: 'Regular', weight: 400, italic: false },
@@ -148,7 +147,7 @@ describe('findFontFiles — 컬렉션 안의 깨진 face', () => {
     expect(result.reasons.get(k('Wanted', 'Regular'))).toBe('unchecked')
   })
 
-  it('정상 face 는 그대로 찾는다 — 깨진 face 가 같이 있어도', async () => {
+  it('still finds good faces next to a broken one', async () => {
     const files = [
       fakeFile('Mixed.ttc', [
         { family: 'Wanted', subfamily: 'Regular', weight: 400, italic: false },
@@ -161,8 +160,8 @@ describe('findFontFiles — 컬렉션 안의 깨진 face', () => {
   })
 })
 
-describe('findFontFiles — 이름이 안 맞는 큰 파일은 읽지 않는다', () => {
-  it('상한보다 큰 파일은 안 읽은 것으로 세고, 이름이 맞는 큰 파일은 읽는다', async () => {
+describe('findFontFiles: skips large files whose name does not match', () => {
+  it('counts oversized files as unread, but reads large ones with a matching name', async () => {
     const files = [
       fakeFile(
         'AppleColorEmoji.ttc',
@@ -187,8 +186,7 @@ describe('findFontFiles — 이름이 안 맞는 큰 파일은 읽지 않는다'
   })
 })
 
-// Google Fonts 의 static 폴더 — 이름표는 실제 다운로드에서 읽은 값 (tests/fontFolderTier.test.ts 참고)
-describe('findFontFiles — 광학 크기(opsz) static 인스턴스', () => {
+describe('findFontFiles: static instances by optical size (opsz)', () => {
   const inter = (): File[] => [
     fakeFile('Inter_18pt-SemiBold.ttf', [
       { family: 'Inter 18pt', subfamily: 'SemiBold', weight: 600, italic: false }
@@ -201,7 +199,7 @@ describe('findFontFiles — 광학 크기(opsz) static 인스턴스', () => {
     ])
   ]
 
-  it('접미 없는 파일이 없는 계열(Inter·Merriweather)도 찾는다 — 문서 글자 크기에 가까운 인스턴스로', async () => {
+  it('finds families without an unsuffixed file (Inter, Merriweather), nearest to the text size', async () => {
     const small = await findFontFiles(inter(), [usage('Inter', 'SemiBold', 600, 14)], progress)
     expect(small.found.get(k('Inter', 'SemiBold'))?.fileName).toBe('Inter_18pt-SemiBold.ttf')
     expect(small.found.get(k('Inter', 'SemiBold'))?.tier).toBe(1)
@@ -209,24 +207,23 @@ describe('findFontFiles — 광학 크기(opsz) static 인스턴스', () => {
     const large = await findFontFiles(inter(), [usage('Inter', 'SemiBold', 600, 40)], progress)
     expect(large.found.get(k('Inter', 'SemiBold'))?.fileName).toBe('Inter_28pt-SemiBold.ttf')
 
-    // 크기를 모르면 본문 크기(14) 에 가까운 것
     const unknown = await findFontFiles(inter(), [usage('Inter', 'SemiBold', 600)], progress)
     expect(unknown.found.get(k('Inter', 'SemiBold'))?.fileName).toBe('Inter_18pt-SemiBold.ttf')
   })
 
-  it('파일 순서와 무관하게 가까운 크기를 고른다', async () => {
+  it('picks the nearest size whatever the file order', async () => {
     const reversed = inter().reverse()
     const result = await findFontFiles(reversed, [usage('Inter', 'SemiBold', 600, 22)], progress)
     expect(result.found.get(k('Inter', 'SemiBold'))?.fileName).toBe('Inter_24pt-SemiBold.ttf')
   })
 
-  it('광학 크기 인스턴스만 있는데 굵기가 없으면 "굵기 없음" 이지 "서체 없음" 이 아니다', async () => {
+  it('"no such weight", not "no such family", when only optical sizes exist', async () => {
     const result = await findFontFiles(inter(), [usage('Inter', 'Black', 900)], progress)
     expect(result.reasons.get(k('Inter', 'Black'))).toBe('style-missing')
   })
 })
 
-describe('findFontFiles — 폭 계열 static (Condensed)', () => {
+describe('findFontFiles: static width families (Condensed)', () => {
   const openSans = (): File[] => [
     fakeFile('OpenSans-Bold.ttf', [
       { family: 'Open Sans', subfamily: 'Bold', weight: 700, italic: false }
@@ -236,7 +233,7 @@ describe('findFontFiles — 폭 계열 static (Condensed)', () => {
     ])
   ]
 
-  it('"Condensed Bold" 는 Condensed 파일을, "Bold" 는 보통 폭 파일을 고른다', async () => {
+  it('"Condensed Bold" picks the Condensed file and "Bold" the normal width', async () => {
     const result = await findFontFiles(
       openSans(),
       [usage('Open Sans', 'Condensed Bold', 700), usage('Open Sans', 'Bold', 700)],
@@ -248,7 +245,7 @@ describe('findFontFiles — 폭 계열 static (Condensed)', () => {
     expect(result.found.get(k('Open Sans', 'Bold'))?.fileName).toBe('OpenSans-Bold.ttf')
   })
 
-  it('Condensed 파일이 없으면 보통 폭 Bold 를 대신 넣지 않는다', async () => {
+  it('never uses the normal Bold when the Condensed file is missing', async () => {
     const result = await findFontFiles(
       [openSans()[0]],
       [usage('Open Sans', 'Condensed Bold', 700)],

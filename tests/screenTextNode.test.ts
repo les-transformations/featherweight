@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { screenTextNode } from '../src/main/text'
 
-// screenTextNode 는 fills·textDecoration 의 mixed 판정에 figma.mixed 를 쓴다
 const MIXED = Symbol('mixed')
 Object.assign(globalThis, { figma: { mixed: MIXED } })
 
@@ -16,7 +15,6 @@ type Segment = {
 
 type Box = { x: number; y: number; width: number; height: number }
 
-/** 부모 흉내 — 판정이 보는 합성 속성만 */
 type FakeParent = {
   type: string
   parent: FakeParent | null
@@ -46,7 +44,6 @@ function frame(overrides: Partial<FakeParent> = {}, parent: FakeParent | null = 
   }
 }
 
-/** 판정 조건을 전부 통과하는 평범한 텍스트 — 세그먼트와 합성 속성만 바꿔 가며 본다 */
 function fakeText(segments: Segment[], overrides: Record<string, unknown> = {}): TextNode {
   return {
     visible: true,
@@ -70,13 +67,13 @@ function fakeText(segments: Segment[], overrides: Record<string, unknown> = {}):
   } as unknown as TextNode
 }
 
-describe('screenTextNode — 위첨자·목록', () => {
-  it('평범한 세그먼트는 통과한다', () => {
+describe('screenTextNode: superscript and lists', () => {
+  it('an ordinary segment passes', () => {
     const node = fakeText([{ openTypeFeatures: { LIGA: true }, listOptions: { type: 'NONE' } }])
     expect(screenTextNode(node)).toEqual({ ok: true })
   })
 
-  it('SUPS/SUBS 가 켜진 세그먼트가 하나라도 있으면 아웃라인으로 남긴다', () => {
+  it('stays outlined when any segment has SUPS or SUBS on', () => {
     expect(screenTextNode(fakeText([{ openTypeFeatures: { SUPS: true } }]))).toEqual({
       ok: false,
       reason: { code: 'reject.superscript' }
@@ -86,14 +83,10 @@ describe('screenTextNode — 위첨자·목록', () => {
         fakeText([{ openTypeFeatures: { LIGA: true } }, { openTypeFeatures: { SUBS: true } }])
       )
     ).toEqual({ ok: false, reason: { code: 'reject.superscript' } })
-    // 꺼져 있는 것은 위첨자가 아니다
     expect(screenTextNode(fakeText([{ openTypeFeatures: { SUPS: false } }]))).toEqual({ ok: true })
   })
 
-  it('목록은 통과시킨다 — 마커 자리를 실측해 우리가 그린다(lib/listMarker)', () => {
-    // 0.2.0~3.0 은 여기서 막았다. 마커가 characters·SVG·잉크 경계 어디에도 없어 다시 그릴
-    // 재료가 없었기 때문인데, 프레임 래스터에서 자리를 재어 공식을 세우면서 풀었다.
-    // 실기 문서에서 이 거부 하나가 파일의 대부분을 벡터 패스로 만들고 있었다.
+  it('lists pass, because we draw the markers (lib/listMarker)', () => {
     expect(screenTextNode(fakeText([{ listOptions: { type: 'ORDERED' } }]))).toEqual({ ok: true })
     expect(
       screenTextNode(
@@ -102,7 +95,7 @@ describe('screenTextNode — 위첨자·목록', () => {
     ).toEqual({ ok: true })
   })
 
-  it('openTypeFeatures·listOptions 가 없는 옛 API 응답도 통과한다', () => {
+  it('old API answers without openTypeFeatures or listOptions pass', () => {
     expect(screenTextNode(fakeText([{}]))).toEqual({ ok: true })
   })
 })
@@ -165,31 +158,31 @@ describe('screenTextNode — underlines', () => {
   })
 })
 
-describe('screenTextNode — 합성 상태', () => {
+describe('screenTextNode: compositing', () => {
   const plain: Segment[] = [{ listOptions: { type: 'NONE' } }]
   const code = (node: TextNode, root?: FakeParent): string | null => {
     const verdict = screenTextNode(node, root as unknown as BaseNode)
     return verdict.ok ? null : verdict.reason.code
   }
 
-  it('마스크로 쓰인 텍스트, 블렌드 모드가 있는 텍스트는 아웃라인으로 남긴다', () => {
+  it('text used as a mask or with a blend mode stays outlined', () => {
     expect(code(fakeText(plain, { isMask: true }))).toBe('reject.mask')
     expect(code(fakeText(plain, { blendMode: 'MULTIPLY' }))).toBe('reject.blend')
     expect(code(fakeText(plain, { blendMode: 'NORMAL' }))).toBeNull()
   })
 
-  it('노드 자신의 불투명도는 통과한다 — SVG 에 실려 와서 그대로 그린다', () => {
+  it("the node's own opacity passes, because the SVG carries it", () => {
     expect(code(fakeText(plain, { opacity: 0.6 }))).toBeNull()
   })
 
-  it('반투명·블렌드·마스크가 있는 조상 안이면 아웃라인으로 남긴다', () => {
+  it('stays outlined inside a translucent, blended or masked parent', () => {
     expect(code(fakeText(plain, { parent: frame({ opacity: 0.5 }) }))).toBe('reject.translucent')
     expect(code(fakeText(plain, { parent: frame({ blendMode: 'MULTIPLY' }) }))).toBe('reject.blend')
     const masked = frame({ children: [{ isMask: true }] })
     expect(code(fakeText(plain, { parent: masked }))).toBe('reject.mask')
   })
 
-  it('조상의 효과: 레이어 흐림과 채움 없는 그림자만 막는다 — 채워진 카드의 그림자는 글자와 무관하다', () => {
+  it('parent effects: only blur and unfilled shadows block', () => {
     const blurred = frame({ effects: [{ type: 'LAYER_BLUR' }] })
     expect(code(fakeText(plain, { parent: blurred }))).toBe('reject.parentEffects')
     const card = frame({ effects: [{ type: 'DROP_SHADOW' }], fills: [{ visible: true }] })
@@ -202,7 +195,7 @@ describe('screenTextNode — 합성 상태', () => {
     expect(code(fakeText(plain, { parent: hiddenBlur }))).toBeNull()
   })
 
-  it('클리핑 프레임 밖으로 나간 글자는 아웃라인으로, 안에 든 글자는 통과', () => {
+  it('letters outside a clipping frame stay outlined, letters inside pass', () => {
     const tight = frame({
       clipsContent: true,
       absoluteBoundingBox: { x: 0, y: 0, width: 50, height: 50 }
@@ -213,7 +206,6 @@ describe('screenTextNode — 합성 상태', () => {
       absoluteBoundingBox: { x: 0, y: 0, width: 500, height: 50 }
     })
     expect(code(fakeText(plain, { parent: roomy }))).toBeNull()
-    // 클리핑을 안 하면 밖으로 나가도 보인다 — 다시 그려도 같다
     const open = frame({
       clipsContent: false,
       absoluteBoundingBox: { x: 0, y: 0, width: 50, height: 50 }
@@ -221,7 +213,7 @@ describe('screenTextNode — 합성 상태', () => {
     expect(code(fakeText(plain, { parent: open }))).toBeNull()
   })
 
-  it('내보내는 루트 밖의 조상은 보지 않는다 — 프리플라이트와 export 가 같은 경계를 쓴다', () => {
+  it('ignores parents above the exported root, like the preflight', () => {
     const section = frame({ type: 'SECTION', opacity: 0.5 })
     const root = frame({}, section)
     const inner = frame({}, root)
@@ -229,7 +221,7 @@ describe('screenTextNode — 합성 상태', () => {
     expect(code(fakeText(plain, { parent: inner }))).toBe('reject.translucent')
   })
 
-  it('페이지까지 올라가면 멈춘다', () => {
+  it('stops at the page', () => {
     expect(code(fakeText(plain, { parent: frame() }))).toBeNull()
   })
 })

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { detachInstances } from '../src/main/text'
 
-/** 인스턴스 흉내 — detachInstance 는 자신을 FRAME 으로 바꾸고, 안쪽 인스턴스는 바깥이 떼어진 뒤에만 떼어진다 */
 type Fake = {
   type: string
   removed: boolean
@@ -44,7 +43,7 @@ function make(type: string, children: Fake[] = []): Fake {
 }
 
 describe('detachInstances', () => {
-  it('안의 인스턴스를 전부 프레임으로 — 안쪽은 바깥이 떼어진 다음 바퀴에', () => {
+  it('turns every inner instance into a frame, nested ones on the next round', () => {
     const inner = make('INSTANCE', [make('TEXT')])
     const outer = make('INSTANCE', [inner])
     const root = make('FRAME', [outer, make('INSTANCE')])
@@ -53,13 +52,13 @@ describe('detachInstances', () => {
     expect(inner.type).toBe('FRAME')
   })
 
-  it('루트가 인스턴스면 떼어 낸 프레임을 돌려준다', () => {
+  it('returns the detached frame when the root is an instance', () => {
     const root = make('INSTANCE', [make('TEXT')])
     const result = detachInstances(root as unknown as SceneNode) as unknown as Fake
     expect(result.type).toBe('FRAME')
   })
 
-  it('인스턴스가 없으면 그대로', () => {
+  it('unchanged without instances', () => {
     const root = make('FRAME', [make('TEXT')])
     expect(detachInstances(root as unknown as SceneNode)).toBe(root as unknown as SceneNode)
   })

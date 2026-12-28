@@ -1,6 +1,3 @@
-// 조각 계획 — 규칙: 기존 출력이 자리마다 준 픽셀이 바닥, 통째로 보는 자리가 있으면 기존 유지.
-// 수치는 2026-09-10 실측(사진 3000×4000, 균형 프리셋)과 같다.
-
 import { describe, expect, it } from 'vitest'
 
 import { planCrops, pieceKey } from '../src/lib/imageCrop'
@@ -54,10 +51,10 @@ const A = crop('A', 100, 0.1, 0.075, 0.45, 0.4625)
 const B = crop('B', 300, 0.25, 0.1875, 0.375, 0.40625)
 const D = crop('D', 200, 0.05, 0.0375, 0.2, 0.70625)
 const C = fill('C', 300, 100)
-const E = fill('E', 150, 200) // 비가 맞아 통째로
+const E = fill('E', 150, 200)
 
 describe('planCrops', () => {
-  it('여백과 출력 반올림 뒤에도 양쪽 축의 픽셀 밀도가 기존 이상이다', () => {
+  it('pixel density on both axes is at least the old one after padding and rounding', () => {
     const square = { photo: { width: 4000, height: 4000 } }
     const usages = [
       crop('half', 100, 0.5, 0.5, 0.25, 0.25),
@@ -73,13 +70,12 @@ describe('planCrops', () => {
     }
   })
 
-  it('잘라 쓴 자리만 있으면 조각 넷 — 목표는 max(제 목표, 기존이 준 픽셀)', () => {
+  it('four pieces when every use is cropped, sized max(own target, old pixels)', () => {
     const usages = [A, B, D, C]
     const plans = planImageTargets(usages, SETTINGS, sizes)
-    expect(plans[0].targetLongEdge).toBe(1920) // A·B·D 의 밀도 보정이 T₀ 를 상한에 붙인다
+    expect(plans[0].targetLongEdge).toBe(1920)
     const [plan] = planCrops(usages, SETTINGS, sizes, plans)
     const byNode = Object.fromEntries(plan.pieces.map((p) => [p.fills[0].nodeId, p]))
-    // 기존이 준 px: A 300×0.48=144 → 제 목표 640 · B 360 → 640 · D 72 → 640 · C 창 3000px×0.48=1440 → 1440
     expect(byNode.A.targetLongEdge).toBe(640)
     expect(byNode.B.targetLongEdge).toBe(640)
     expect(byNode.D.targetLongEdge).toBe(640)
@@ -88,13 +84,13 @@ describe('planCrops', () => {
     expect(byNode.D.rect).toEqual({ x0: 599, y0: 2824, w: 152, h: 152 })
   })
 
-  it('통째로 보는 자리가 하나라도 있으면 그 원본은 계획이 없다 — W₀ 가 남아야 해서', () => {
+  it('no plan when any use shows the whole image, because W₀ has to stay', () => {
     const usages = [A, B, D, C, E]
     const plans = planImageTargets(usages, SETTINGS, sizes)
     expect(planCrops(usages, SETTINGS, sizes, plans)).toEqual([])
   })
 
-  it('상자 안에서 돌린 것(CROP 회전 · FILL 90°)은 잘라 넣는다 — 감싸는 사각형을 자르고 T′ 가 회전을 품는다', () => {
+  it('crops uses rotated inside their box (CROP rotation, FILL 90°), with the rotation in T′', () => {
     const rotated: ImageUsage = {
       ...A,
       nodeId: 'R',
@@ -111,11 +107,11 @@ describe('planCrops', () => {
       const piece = plan.pieces.find((p) => p.fills[0].nodeId === extra.nodeId)
       expect(piece).toBeDefined()
       const t = (piece as NonNullable<typeof piece>).fills[0].imageTransform
-      expect(t[0][1] !== 0 || t[1][0] !== 0).toBe(true) // 회전 성분이 살아 있다
+      expect(t[0][1] !== 0 || t[1][0] !== 0).toBe(true)
     }
   })
 
-  it('FIT · TILE · 원본 밖 창이 섞이면 계획이 없다', () => {
+  it('no plan with FIT, TILE or a window beyond the original', () => {
     const fit: ImageUsage = { ...C, nodeId: 'F', scaleMode: 'FIT' }
     const outside: ImageUsage = {
       ...A,
@@ -133,7 +129,7 @@ describe('planCrops', () => {
     }
   })
 
-  it('같은 창을 쓰는 자리들은 조각 하나를 나눠 쓴다 — 각자 제 T′ 를 갖고', () => {
+  it('uses with the same window share one piece, each with its own T′', () => {
     const usages = [A, { ...A, nodeId: 'A2', fillIndex: 2 }]
     const [plan] = planCrops(usages, SETTINGS, sizes, planImageTargets(usages, SETTINGS, sizes))
     expect(plan.pieces).toHaveLength(1)
@@ -143,7 +139,7 @@ describe('planCrops', () => {
     ])
   })
 
-  it('원본 크기를 모르거나 기존 경로가 손 안 대는(T₀ ≥ 원본) 해시는 건너뛴다', () => {
+  it('skips hashes with an unknown size or left alone (T₀ ≥ original)', () => {
     const usages = [A]
     const plans = planImageTargets(usages, SETTINGS, sizes)
     expect(planCrops(usages, SETTINGS, {}, plans)).toEqual([])
@@ -151,14 +147,14 @@ describe('planCrops', () => {
     expect(planCrops(usages, SETTINGS, tiny, planImageTargets(usages, SETTINGS, tiny))).toEqual([])
   })
 
-  it('fillIndex 가 없는 자리(옛 예고)는 잘라 넣지 않는다', () => {
+  it('does not crop a use without fillIndex (old notices)', () => {
     const usages = [{ ...A, fillIndex: undefined }]
     expect(planCrops(usages, SETTINGS, sizes, planImageTargets(usages, SETTINGS, sizes))).toEqual(
       []
     )
   })
 
-  it('pieceKey 는 원본·사각형·목표·인코딩 설정을 다 담는다', () => {
+  it('pieceKey holds the original, rectangle, target and encoding settings', () => {
     const piece = { rect: { x0: 1, y0: 2, w: 3, h: 4 }, targetLongEdge: 640 }
     expect(pieceKey('h', piece, { quality: 0.8, reencodeOpaquePng: false })).toBe(
       'h|1,2,3,4|640|0.8|0'

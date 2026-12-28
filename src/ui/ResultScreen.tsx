@@ -1,14 +1,3 @@
-// 결과 탭 — 내보낸 뒤 무엇이 나갔는가.
-//
-// 예전에는 시작 화면의 체크리스트 아래에 카드로 붙었다. 고치고 다시 내보내는 왕복마다
-// 스크롤을 오르내려야 했고, 결과가 예고 아래에 있어 무엇이 사실인지 헷갈렸다.
-//
-// 맨 위가 판정이다 — 파일 이름·크기, 그리고 목표 용량을 맞췄는지. 못 맞췄으면 최선값을
-// 말한다. 목표를 다시 잡을 근거가 되는 건 그 숫자다.
-//
-// 그 아래 세 그룹이 같은 문법으로 선다: 왼쪽에 이름, 오른쪽에 한 줄 요약, 아래에 상세.
-// 임베딩한 텍스트는 몇 줄을 그 자리에서 보여 준다 — 이 제품을 쓰는 이유가 여기서 확인된다.
-
 import {
   IconCheck16,
   IconCheckLarge24,
@@ -30,16 +19,12 @@ import { useThumbUrl } from './FrameList'
 import { Section } from './Section'
 import { ExportReport } from './useExport'
 
-/** 이 아래면 그림으로 남은 글자의 무게를 굳이 말하지 않는다 */
 const OUTLINE_COST_FLOOR = 100_000
-/** 결과 탭에서 그 자리에 보여 주는 줄 수. 나머지는 하위 페이지가 받는다 */
 const PREVIEW_LINES = 5
 
 type Props = {
   report: ExportReport | null
-  /** 내보낸 문서의 첫 장 — 내보낼 때 붙잡아 둔 것이라 선택이 바뀌어도 그대로다 */
   firstPage?: Uint8Array
-  /** 마지막 내보내기가 실패했으면 그 사유 — 토스트는 사라지므로 여기 남는다 */
   error: string | null
   onOpenPreview: () => void
 }
@@ -68,8 +53,6 @@ export function ResultScreen({ report, firstPage, error, onOpenPreview }: Props)
   const embedded = report.textDrawn
   const total = embedded + outlined
 
-  // 같은 사유가 노드마다 하나씩 나온다 — 묶어서 세고, 누르면 캔버스에서 그 레이어를 보여준다.
-  // 이미지 경고는 여기 섞지 않는다 — 텍스트가 아웃라인이 된 사유와 도메인이 다르다.
   const reasons = groupReasons([
     ...report.skipped.map((skip) => ({
       reason: t('report.skipped', { name: skip.name, reason: formatReason(skip.reason) }),
@@ -91,8 +74,6 @@ export function ResultScreen({ report, firstPage, error, onOpenPreview }: Props)
     <Fragment>
       <div class="fileCard">
         <div class="fileCardTop">
-          {/* 썸네일이 있으면 그것이 판정을 겸한다 — 초록 테두리가 "제대로 나갔다" 를 말한다.
-              아직 안 그렸거나 실패한 문서면 아이콘으로 물러선다 */}
           {thumbUrl === null ? (
             <div class={`fileCardIcon${missedTarget ? ' fileCardIconWarn' : ''}`}>
               {missedTarget ? <IconWarning16 /> : <IconCheckLarge24 />}
@@ -122,8 +103,7 @@ export function ResultScreen({ report, firstPage, error, onOpenPreview }: Props)
         {fit === null ? null : (
           <div class={`fileCardFit${missedTarget ? ' fileCardFitWarn' : ''}`}>
             <div class="fitLine">{fitLine(fit, report.byteLength)}</div>
-            {/* 고른 설정은 여기에만 남는다 — PDF 로는 못 읽는다(Figma 가 다시 인코딩).
-                예측·실제·보정 재료·후보는 플러그인 콘솔에만 찍는다(useExport.logFit) */}
+
             {fit.profile === undefined ? null : (
               <div class="fitLine fitLineSub">
                 {t('report.fitProfile', {
@@ -138,9 +118,6 @@ export function ResultScreen({ report, firstPage, error, onOpenPreview }: Props)
         )}
       </div>
 
-      {/* 총 개수가 두 갈래로 갈리고, 각 갈래 아래에 그 갈래의 사정이 들여쓰기로 붙는다.
-          사유 셋은 "아웃라인" 의 자식이지 형제가 아니다 — 개수 합이 곧 그 위 숫자다 */}
-      {/* 텍스트가 없는 문서면 텍스트 칸 자체를 안 보인다 — "0개 모두 포함" 은 알려 주는 게 없다 */}
       {total === 0 ? null : (
         <Fold
           title={t('result.sectionText')}
@@ -222,7 +199,6 @@ export function ResultScreen({ report, firstPage, error, onOpenPreview }: Props)
             </div>
           )}
 
-          {/* 텍스트 임베드를 켜고 전부 임베드했는데 Type 3 가 남았다면 글리프를 못 지운 것이다 */}
           {report.textEmbedded && outlined === 0 && report.outlines.fonts > 0 ? (
             <div class="resultLine resultWarn">
               <Text>{t('report.leak')}</Text>
@@ -231,7 +207,6 @@ export function ResultScreen({ report, firstPage, error, onOpenPreview }: Props)
         </Fold>
       )}
 
-      {/* 이미지가 없는 문서도 마찬가지 */}
       {report.images.count === 0 &&
       report.imagesProcessed === 0 &&
       report.imageWarnings.length === 0 ? null : (
@@ -376,12 +351,6 @@ export function ResultScreen({ report, firstPage, error, onOpenPreview }: Props)
   )
 }
 
-/**
- * 목표 용량 결과 한 줄. 못 맞췄을 때는 "왜 안 됐는지" 보다 "그럼 얼마가 최선인지" 가
- * 쓸모 있다 — 목표를 다시 잡을 근거가 되는 건 그 숫자다.
- */
-/** 예측 대비 실제의 오차(%) — 부호 붙여서. 예측이 크면 음수(필요 이상으로 압축한 쪽) */
-
 function fitLine(fit: NonNullable<ExportReport['fit']>, actualBytes: number): string {
   const target = formatBytes(fit.targetBytes)
   if (fit.outcome === 'missed') {
@@ -397,7 +366,6 @@ function fitLine(fit: NonNullable<ExportReport['fit']>, actualBytes: number): st
       floor: formatBytes(Math.max(fit.predictedBytes, actualBytes))
     })
   }
-  // 예측은 예측이다 — 실제 파일이 목표를 넘겼으면 맞췄다고 말하지 않는다
   if (actualBytes > fit.targetBytes) {
     return t('report.fitOver', { target, actual: formatBytes(actualBytes) })
   }
@@ -405,7 +373,6 @@ function fitLine(fit: NonNullable<ExportReport['fit']>, actualBytes: number): st
   return t('report.fitOk', { target })
 }
 
-/** 눈에 안 보이는 글자는 이름으로 — "얇은 공백" 이 " " 보다 낫다 */
 function charName(char: string): string {
   const code = char.codePointAt(0) ?? 0
   if (code === 0x2009) return t('char.thinSpace')

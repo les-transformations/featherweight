@@ -16,7 +16,7 @@ function seg(family: string, style: string, nodeId: string, charCount: number): 
 }
 
 describe('guessWeight', () => {
-  it('흔한 style 이름을 weight 로 바꾼다', () => {
+  it('turns common style names into weights', () => {
     expect(guessWeight('Regular')).toBe(400)
     expect(guessWeight('Bold')).toBe(700)
     expect(guessWeight('SemiBold')).toBe(600)
@@ -25,29 +25,29 @@ describe('guessWeight', () => {
     expect(guessWeight('Black')).toBe(900)
   })
 
-  it('띄어쓰기·하이픈·대소문자를 무시한다', () => {
+  it('ignores spacing, hyphens and case', () => {
     expect(guessWeight('Extra Bold')).toBe(800)
     expect(guessWeight('extra-light')).toBe(200)
     expect(guessWeight('DemiBold Italic')).toBe(600)
   })
 
-  it('semibold 를 bold 로 잘못 읽지 않는다', () => {
+  it('does not read semibold as bold', () => {
     expect(guessWeight('SemiBold')).not.toBe(700)
     expect(guessWeight('ExtraBold')).toBe(800)
   })
 
-  it('숫자로 오는 style 을 그대로 쓴다', () => {
+  it('uses a numeric style as it is', () => {
     expect(guessWeight('700')).toBe(700)
     expect(guessWeight('300 Italic')).toBe(300)
   })
 
-  it('모르는 style 은 400', () => {
+  it('400 for an unknown style', () => {
     expect(guessWeight('Condensed')).toBe(400)
   })
 })
 
 describe('isItalic', () => {
-  it('italic / oblique 를 잡는다', () => {
+  it('recognises italic and oblique', () => {
     expect(isItalic('Bold Italic')).toBe(true)
     expect(isItalic('Oblique')).toBe(true)
     expect(isItalic('Bold')).toBe(false)
@@ -55,10 +55,10 @@ describe('isItalic', () => {
 })
 
 describe('aggregateFontUsage', () => {
-  it('family+style 이 같으면 합치고 노드 수는 중복 없이 센다', () => {
+  it('merges the same family and style, counting each node once', () => {
     const out = aggregateFontUsage([
       seg('Pretendard', 'Bold', 'n1', 10),
-      seg('Pretendard', 'Bold', 'n1', 5), // 같은 노드 안 두 번째 세그먼트
+      seg('Pretendard', 'Bold', 'n1', 5),
       seg('Pretendard', 'Bold', 'n2', 3)
     ])
     expect(out).toHaveLength(1)
@@ -66,7 +66,7 @@ describe('aggregateFontUsage', () => {
     expect(out[0].charCount).toBe(18)
   })
 
-  it('style 이 다르면 다른 줄', () => {
+  it('a different style is a separate row', () => {
     const out = aggregateFontUsage([
       seg('Pretendard', 'Bold', 'n1', 1),
       seg('Pretendard', 'Regular', 'n2', 1)
@@ -74,7 +74,7 @@ describe('aggregateFontUsage', () => {
     expect(out).toHaveLength(2)
   })
 
-  it('많이 쓴 폰트가 위로 온다', () => {
+  it('most used fonts first', () => {
     const out = aggregateFontUsage([
       seg('Pretendard', 'Bold', 'n1', 10),
       seg('Pretendard', 'Regular', 'n2', 100)
@@ -82,7 +82,7 @@ describe('aggregateFontUsage', () => {
     expect(out.map((f) => f.style)).toEqual(['Regular', 'Bold'])
   })
 
-  it('family 의 공백 때문에 다른 폰트가 합쳐지지 않는다', () => {
+  it('spaces in the family do not merge different fonts', () => {
     const out = aggregateFontUsage([
       seg('Pretendard Variable', 'Bold', 'n1', 1),
       seg('Pretendard', 'Variable Bold', 'n2', 1)
@@ -90,11 +90,11 @@ describe('aggregateFontUsage', () => {
     expect(out).toHaveLength(2)
   })
 
-  it('빈 입력은 빈 배열', () => {
+  it('empty for empty input', () => {
     expect(aggregateFontUsage([])).toEqual([])
   })
 
-  it('노드 id 를 중복 없이 들고 나간다 — 체크리스트가 아웃라인될 노드를 합쳐 센다', () => {
+  it('carries node ids without duplicates', () => {
     const out = aggregateFontUsage([
       seg('Pretendard', 'Bold', 'n1', 1),
       seg('Pretendard', 'Bold', 'n1', 1),
@@ -105,7 +105,7 @@ describe('aggregateFontUsage', () => {
 })
 
 describe('suggestFileName', () => {
-  it('공백을 없애고 확장자를 붙인다', () => {
+  it('removes spaces and adds the extension', () => {
     expect(suggestFileName({ family: 'Pretendard', style: 'SemiBold' })).toBe(
       'Pretendard-SemiBold.ttf'
     )
@@ -114,7 +114,7 @@ describe('suggestFileName', () => {
     )
   })
 
-  it('family 끝의 Variable / VF 는 떼고 static 파일명을 제안한다 (PRD FR-7: static만)', () => {
+  it('drops Variable / VF from the family and suggests a static file name (PRD FR-7)', () => {
     expect(suggestFileName({ family: 'Pretendard Variable', style: 'SemiBold' })).toBe(
       'Pretendard-SemiBold.ttf'
     )
@@ -123,7 +123,7 @@ describe('suggestFileName', () => {
     )
   })
 
-  it('이름 가운데의 Variable 은 건드리지 않는다', () => {
+  it('leaves Variable in the middle of a name alone', () => {
     expect(suggestFileName({ family: 'Variable Sans', style: 'Bold' })).toBe(
       'VariableSans-Bold.ttf'
     )
@@ -131,7 +131,7 @@ describe('suggestFileName', () => {
 })
 
 describe('fontsJsonDraft', () => {
-  it('FR-7 의 fonts.json 스키마로 뽑는다', () => {
+  it('matches the fonts.json schema of FR-7', () => {
     const draft = fontsJsonDraft(
       aggregateFontUsage([
         seg('Pretendard', 'Bold', 'n1', 3),
@@ -158,18 +158,18 @@ describe('fontsJsonDraft', () => {
 })
 
 describe('summarizeMissing', () => {
-  it('하나면 이름만', () => {
+  it('just the name for one', () => {
     expect(summarizeMissing(['Nexa Heavy'])).toEqual({ first: 'Nexa Heavy', rest: 0 })
   })
 
-  it('여러 개면 첫 이름과 나머지 개수', () => {
+  it('the first name and the count of the rest for several', () => {
     expect(summarizeMissing(['Nexa Heavy', 'Suit Thin', 'Gilroy Bold'])).toEqual({
       first: 'Nexa Heavy',
       rest: 2
     })
   })
 
-  it('이름 하나가 길면 거기서 자른다 — 뒤에 붙는 안내가 살아야 한다', () => {
+  it('cuts one very long name so the hint after it survives', () => {
     const long = 'Helvetica Neue Condensed Black Oblique'
     const result = summarizeMissing([long, 'B'])
     expect(result.first.length).toBeLessThanOrEqual(22)
@@ -177,18 +177,17 @@ describe('summarizeMissing', () => {
     expect(result.rest).toBe(1)
   })
 
-  it('빈 목록에도 죽지 않는다', () => {
+  it('survives an empty list', () => {
     expect(summarizeMissing([])).toEqual({ first: '', rest: 0 })
   })
 
-  it('자른 자리에 공백을 남기지 않는다', () => {
-    // 자르는 자리가 공백이면 그 공백까지 떼고 … 를 붙인다
+  it('leaves no space where it cut', () => {
     expect(summarizeMissing(['Some Very Long Name Here'], 11).first).toBe('Some Very…')
   })
 })
 
 describe('weightName', () => {
-  it('굵기 숫자를 이름으로 — 옛 GDI 값 250/275 는 Thin/ExtraLight', () => {
+  it('weight number to name: old GDI 250/275 become Thin/ExtraLight', () => {
     expect(weightName(600)).toBe('SemiBold')
     expect(weightName(100)).toBe('Thin')
     expect(weightName(250)).toBe('Thin')
@@ -199,8 +198,8 @@ describe('weightName', () => {
   })
 })
 
-describe('aggregateFontUsage — 글자 크기', () => {
-  it('폰트마다 글자 수로 가중한 중앙값을 든다 — 제목 한 줄이 본문을 끌고 가지 않는다', () => {
+describe('aggregateFontUsage: text size', () => {
+  it('median weighted by characters, so one heading does not outweigh the body', () => {
     const out = aggregateFontUsage([
       { family: 'Inter', style: 'Regular', nodeId: '1', charCount: 300, fontSize: 14 },
       { family: 'Inter', style: 'Regular', nodeId: '2', charCount: 20, fontSize: 48 },
@@ -209,7 +208,7 @@ describe('aggregateFontUsage — 글자 크기', () => {
     expect(out[0].size).toBe(14)
   })
 
-  it('크기를 모르는 세그먼트만 있으면 size 가 없다', () => {
+  it('no size when no segment knows its size', () => {
     const out = aggregateFontUsage([
       { family: 'Inter', style: 'Regular', nodeId: '1', charCount: 10 }
     ])

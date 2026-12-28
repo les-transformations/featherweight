@@ -50,7 +50,7 @@ beforeEach(() => {
 })
 
 describe('markTemporary / isTemporary', () => {
-  it('표식을 붙이면 이름과 pluginData 가 함께 생긴다', () => {
+  it('marking sets both the name and pluginData', () => {
     const node = fake('Frame 1')
     markTemporary(node as unknown as SceneNode)
     expect(node.name).toBe(TMP_NODE_NAME)
@@ -59,7 +59,7 @@ describe('markTemporary / isTemporary', () => {
 })
 
 describe('removeLeftoverClones', () => {
-  it('표식이 있는 노드만 지우고, 이름만 같은 사용자 프레임은 남긴다', () => {
+  it('removes only marked nodes and keeps user frames with the same name', () => {
     const ours = fake(TMP_NODE_NAME, 100_000, true)
     const users = fake(TMP_NODE_NAME, 0)
     const other = fake('Cover', 0)
@@ -71,7 +71,7 @@ describe('removeLeftoverClones', () => {
     expect(other.removed).toBe(false)
   })
 
-  it('표식 없는 옛 버전의 클론은 이름 + 화면 밖 자리로 알아본다', () => {
+  it('recognises unmarked clones from old versions by name and off-screen position', () => {
     const legacy = fake(TMP_NODE_NAME, 110_000)
     children = [legacy]
 
@@ -79,7 +79,7 @@ describe('removeLeftoverClones', () => {
     expect(legacy.removed).toBe(true)
   })
 
-  it('하나를 못 지워도 나머지는 지우고 던지지 않는다', () => {
+  it('removes the rest when one cannot be removed, without throwing', () => {
     const locked = fake(TMP_NODE_NAME, 100_000, true, true)
     const ours = fake(TMP_NODE_NAME, 110_000, true)
     children = [locked, ours]

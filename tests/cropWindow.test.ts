@@ -14,13 +14,11 @@ import { Transform } from '../src/lib/imageTarget'
 
 const source = { width: 3000, height: 4000 }
 
-/** 노드 단위좌표 (u,v) 가 T 로 가는 원본 px */
 const viaT = (t: Transform, u: number, v: number) => [
   (t[0][0] * u + t[0][1] * v + t[0][2]) * source.width,
   (t[1][0] * u + t[1][1] * v + t[1][2]) * source.height
 ]
 
-/** T′ 가 T 와 같은 원본 픽셀을 가리키는가 — 모서리·안쪽 점 셋 */
 function expectRoundTrip(paint: PaintWindow) {
   const rect = enclosingRect(paint.bbox, source)
   const prime = pieceTransform(paint, source, rect)
@@ -36,7 +34,6 @@ function expectRoundTrip(paint: PaintWindow) {
     const py = (prime[1][0] * u + prime[1][1] * v + prime[1][2]) * rect.h + rect.y0
     expect(px).toBeCloseTo(ox, 6)
     expect(py).toBeCloseTo(oy, 6)
-    // 창이 조각 안에 든다 — Figma 가 받는 값은 0~1
     expect(prime[0][0] * u + prime[0][1] * v + prime[0][2]).toBeGreaterThanOrEqual(-1e-9)
     expect(prime[0][0] * u + prime[0][1] * v + prime[0][2]).toBeLessThanOrEqual(1 + 1e-9)
     expect(prime[1][0] * u + prime[1][1] * v + prime[1][2]).toBeGreaterThanOrEqual(-1e-9)
@@ -54,7 +51,7 @@ const rotated = (fx: number, fy: number, tx: number, ty: number, degrees: number
 }
 
 describe('cropWindow', () => {
-  it('축에 나란한 창: 대각·평행이동이 곧 감싸는 사각형이다', () => {
+  it('axis-aligned window: diagonal and translation are the bounding box', () => {
     const paint = cropWindow([
       [0.1, 0, 0.45],
       [0, 0.075, 0.4625]
@@ -66,7 +63,7 @@ describe('cropWindow', () => {
     expect(paint.bbox.height).toBeCloseTo(0.075, 12)
   })
 
-  it('항등이면 통째로', () => {
+  it('identity is the whole image', () => {
     const paint = cropWindow([
       [1, 0, 0],
       [0, 1, 0]
@@ -74,15 +71,14 @@ describe('cropWindow', () => {
     expect(isWhole(paint.bbox)).toBe(true)
   })
 
-  it('상자 안에서 돌린 창(회전 성분)도 창이다 — 감싸는 사각형은 창보다 크고 T′ 는 그대로 맞는다', () => {
+  it('a window rotated inside its box counts too: the bounding box is larger and T′ still fits', () => {
     const paint = cropWindow(rotated(0.3, 0.225, 0.4, 0.35, 20)) as PaintWindow
     expect(paint.rotated).toBe(true)
-    // 20° 돌린 0.3×0.225 창의 감싸는 폭: 0.3cos + 0.225sin ≈ 0.359
     expect(paint.bbox.width).toBeCloseTo(0.3 * Math.cos(0.349) + 0.225 * Math.sin(0.349), 3)
     expectRoundTrip(paint)
   })
 
-  it('뒤집힌 창(음의 행렬식)도 창이다', () => {
+  it('a mirrored window (negative determinant) counts too', () => {
     const paint = cropWindow([
       [-0.25, 0, 0.6],
       [0, 0.1875, 0.4]
@@ -91,7 +87,7 @@ describe('cropWindow', () => {
     expectRoundTrip(paint)
   })
 
-  it('원본 밖으로 나간 창은 구도를 바꾸지 않고 기존 경로로 보낸다 — 돌린 창의 꼭짓점도 본다', () => {
+  it('a window beyond the original keeps its framing and takes the old path, also by its rotated corners', () => {
     expect(
       cropWindow([
         [0.5, 0, 0.7],
@@ -104,11 +100,10 @@ describe('cropWindow', () => {
         [0, 0.5, -0.1]
       ])
     ).toBeNull()
-    // 0.9 폭 창을 10° 돌리면 꼭짓점이 밖으로 나간다
     expect(cropWindow(rotated(0.9, 0.9, 0.05, 0.05, 10))).toBeNull()
   })
 
-  it('float32 부스러기만큼 끝을 넘은 창은 안으로 들인다 — 끝에 붙은 크롭이 새 나가지 않게', () => {
+  it('a window past the edge by float32 crumbs is pulled in, so crops at the edge do not leak', () => {
     const tx = Math.fround(0.001)
     const a = Math.fround(0.999)
     expect(tx + a).toBeGreaterThan(1)
@@ -120,7 +115,7 @@ describe('cropWindow', () => {
     expect(paint.bbox.x + paint.bbox.width).toBe(1)
   })
 
-  it.each([NaN, Infinity, -Infinity])('유한하지 않은 변환은 거절한다: %s', (value) => {
+  it.each([NaN, Infinity, -Infinity])('rejects a transform that is not finite: %s', (value) => {
     expect(
       cropWindow([
         [value, 0, 0],
@@ -135,7 +130,7 @@ describe('cropWindow', () => {
     ).toBeNull()
   })
 
-  it('넓이가 없는 변환은 거절한다', () => {
+  it('rejects a transform with no area', () => {
     expect(
       cropWindow([
         [0, 0, 0.2],
@@ -146,7 +141,7 @@ describe('cropWindow', () => {
 })
 
 describe('fillWindow', () => {
-  it('세로 사진을 가로띠 상자에 넣으면 가운데 띠만 보인다', () => {
+  it('a portrait photo in a landscape strip shows only the middle band', () => {
     const paint = fillWindow({ width: 300, height: 100 }, source) as PaintWindow
     expect(paint.bbox.width).toBe(1)
     expect(paint.bbox.height).toBeCloseTo(0.25, 10)
@@ -155,20 +150,19 @@ describe('fillWindow', () => {
     expect(isWhole(paint.bbox)).toBe(false)
   })
 
-  it('비가 맞으면 통째로', () => {
+  it('the whole image when the ratio matches', () => {
     expect(isWhole((fillWindow({ width: 150, height: 200 }, source) as PaintWindow).bbox)).toBe(
       true
     )
   })
 
   it.each([90, 180, 270, -90, 450])(
-    '채우기 회전 %s° — 돌린 이미지 위에서 가운데를 잡고 원본으로 되돌린다',
+    'fill rotation %s°: centred on the rotated image, then mapped back to the original',
     (turn) => {
       const paint = fillWindow({ width: 300, height: 100 }, source, turn) as PaintWindow
       expect(paint).not.toBeNull()
       const sideways = ((turn % 360) + 360) % 360 === 90 || ((turn % 360) + 360) % 360 === 270
       if (sideways) {
-        // 옆으로 눕힌 4000×3000 에 300×100 을 덮으면 눕힌 폭은 다 쓰고 높이는 4/9 만 — 원본 좌표로는 세로 전부, 가로 4/9
         expect(paint.rotated).toBe(true)
         expect(paint.bbox.width).toBeCloseTo(4 / 9, 10)
         expect(paint.bbox.height).toBe(1)
@@ -180,13 +174,13 @@ describe('fillWindow', () => {
     }
   )
 
-  it('90° 단위가 아닌 회전은 FILL 에 없다 — null', () => {
+  it('FILL has no rotation outside 90° steps: null', () => {
     expect(fillWindow({ width: 300, height: 100 }, source, 45)).toBeNull()
   })
 })
 
 describe('enclosingRect + pieceTransform', () => {
-  it('창을 감싸는 정수 사각형 + 1px 여유, 원본 안으로', () => {
+  it('whole-pixel rectangle around the window plus 1px, inside the original', () => {
     expect(enclosingRect({ x: 0.45, y: 0.4625, width: 0.1, height: 0.075 }, source)).toEqual({
       x0: 1349,
       y0: 1849,
@@ -207,29 +201,29 @@ describe('enclosingRect + pieceTransform', () => {
         [0.1, 0, 0.45],
         [0, 0.075, 0.4625]
       ],
-      '가운데 10%'
+      '\uac00\uc6b4\ub370 10%'
     ],
     [
       [
         [0.05, 0, 0.2],
         [0, 0.0375, 0.70625]
       ],
-      '치우친 5%'
+      '\uce58\uc6b0\uce5c 5%'
     ],
     [
       [
         [0.2504, 0, 0.3701],
         [0, 0.18777, 0.40611]
       ],
-      '서브픽셀 창'
+      '\uc11c\ube0c\ud53d\uc140 \ucc3d'
     ]
-  ])('T′ 로 간 조각 px 이 T 로 간 원본 px 과 같다 — %s', (t) => {
+  ])('a piece pixel through T′ equals the original pixel through T: %s', (t) => {
     expectRoundTrip(cropWindow(t as unknown as Transform) as PaintWindow)
   })
 })
 
-describe('paintCoverage — 창이 원본과 겹치는 넓이의 비', () => {
-  it('원본 안의 창은 창 넓이 그대로, 돌린 창도 |det| 와 같다', () => {
+describe('paintCoverage: share of the window that overlaps the original', () => {
+  it('a window inside the original is its own area, and a rotated one matches |det|', () => {
     expect(
       paintCoverage([
         [0.1, 0, 0.45],
@@ -245,8 +239,7 @@ describe('paintCoverage — 창이 원본과 겹치는 넓이의 비', () => {
     ).toBeCloseTo(0.04, 9)
   })
 
-  it('원본 밖까지 나간 창(이미지를 상자보다 작게 놓음)은 겹치는 만큼만 — 잘라 넣기는 거절해도 비는 안다', () => {
-    // 상자가 원본의 두 배: 원본 전체가 보인다
+  it('a window beyond the original (image smaller than its box) counts only the overlap, even though cropping is refused', () => {
     expect(
       cropWindow([
         [2, 0, -0.5],
@@ -259,14 +252,12 @@ describe('paintCoverage — 창이 원본과 겹치는 넓이의 비', () => {
         [0, 2, -0.5]
       ])
     ).toBe(1)
-    // 오른쪽 아래로 절반 밀려 나감: 원본의 1/4 만 보인다
     expect(
       paintCoverage([
         [1, 0, 0.5],
         [0, 1, 0.5]
       ])
     ).toBeCloseTo(0.25, 9)
-    // 완전히 밖: 0
     expect(
       paintCoverage([
         [1, 0, 1.5],
@@ -275,7 +266,7 @@ describe('paintCoverage — 창이 원본과 겹치는 넓이의 비', () => {
     ).toBe(0)
   })
 
-  it('셈할 수 없는 변환은 null', () => {
+  it('null for a transform that cannot be computed', () => {
     expect(
       paintCoverage([
         [0, 0, 0],
@@ -291,15 +282,15 @@ describe('paintCoverage — 창이 원본과 겹치는 넓이의 비', () => {
   })
 })
 
-describe('가장자리 허용 오차 — 자르기 도구가 남기는 작은 넘침은 받는다', () => {
-  it('실측(5.6e-5 · 3.4e-4)과 2e-3 안쪽은 창으로 받고, 그보다 크게 넘치면 거절한다', () => {
+describe('edge tolerance: accepts the small overflow the crop tool leaves', () => {
+  it('accepts measured overflow (5.6e-5, 3.4e-4) up to 2e-3 and rejects more', () => {
     for (const over of [5.6e-5, 3.4e-4, 1e-3]) {
       const window = cropWindow([
         [0.54, 0, 0.3],
         [0, 1, -over]
       ])
       expect(window).not.toBeNull()
-      expect(window?.bbox.y).toBe(0) // 넘친 만큼은 원본 안으로 잘린다
+      expect(window?.bbox.y).toBe(0)
       expect(window?.bbox.height).toBeCloseTo(1 - over, 6)
     }
     expect(
@@ -313,12 +304,12 @@ describe('가장자리 허용 오차 — 자르기 도구가 남기는 작은 �
         [0.5, 0, 0.51],
         [0, 0.5, 0.3]
       ])
-    ).toBeNull() // 오른쪽으로 1% 넘침
+    ).toBeNull()
   })
 })
 
-describe('FILL 각도 — 90° 배수만, 반올림하지 않는다', () => {
-  it('90.4° · −0.4° · 45° 는 기존 경로(null), 부스러기(89.9999°)와 360°·−270° 는 받는다', () => {
+describe('FILL angle: multiples of 90° only, never rounded', () => {
+  it('90.4°, −0.4° and 45° take the old path (null), crumbs (89.9999°), 360° and −270° are accepted', () => {
     const box = { width: 300, height: 100 }
     expect(fillWindow(box, source, 90.4)).toBeNull()
     expect(fillWindow(box, source, -0.4)).toBeNull()

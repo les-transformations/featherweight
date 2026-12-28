@@ -17,18 +17,16 @@ type Props = {
   disabled: boolean
   onMove: (id: string, direction: -1 | 1) => void
   onReorder: (id: string, toIndex: number) => void
-  /** 행 클릭: 캔버스에서 그 프레임을 보여준다 (선택은 안 바꾼다) */
   onFocus: (id: string) => void
   onExclude: (id: string) => void
 }
 
-export const ROW_HEIGHT = 44 // .frameRow 실측 높이(패딩 8 포함) — 드래그 인덱스 계산에 쓴다
-const DRAG_THRESHOLD = 4 // px — 이보다 덜 움직이면 클릭으로 본다
+export const ROW_HEIGHT = 44
+const DRAG_THRESHOLD = 4
 
 type DragState = {
   id: string
   fromIndex: number
-  /** 지금 끌려가 있는 위치 */
   toIndex: number
   startY: number
   dy: number
@@ -80,13 +78,12 @@ export function FrameList({
     if (current === null) return
     setDrag(null)
     if (Math.abs(current.dy) < DRAG_THRESHOLD) {
-      onFocus(current.id) // 안 움직였으면 클릭 — 캔버스에서 보여준다
+      onFocus(current.id)
       return
     }
     if (current.toIndex !== current.fromIndex) onReorder(current.id, current.toIndex)
   }
 
-  /** 끌리는 행이 지나갈 자리를 비워 주려고 나머지 행을 한 칸씩 민다 */
   function shiftFor(index: number): number {
     if (drag === null || index === drag.fromIndex) return 0
     if (drag.toIndex > drag.fromIndex && index > drag.fromIndex && index <= drag.toIndex) {
@@ -162,8 +159,6 @@ function FrameRow({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
       >
-        {/* 끌 수 있다는 표시. 키보드로도 옮길 수 있어야 하므로 진짜 버튼이다 —
-            위아래 화살표 키가 ↑↓ 버튼 둘을 대신한다 */}
         <button
           type="button"
           class="frameGrip"
@@ -225,7 +220,6 @@ function FrameRow({
   )
 }
 
-/** 시작 탭의 페이지 띠도 같은 것을 쓴다 — 두 곳이 다르게 그리면 같은 프레임 같지 않다 */
 export function useThumbUrl(thumb: Uint8Array | undefined): string | null {
   const blob = useMemo(
     () => (thumb === undefined ? null : new Blob([thumb as BlobPart], { type: 'image/png' })),

@@ -22,12 +22,12 @@ function item(id: string, name: string, x: number, y: number, height = 1000, lay
 }
 
 describe('sortByPosition', () => {
-  it('행 안에서는 왼쪽 → 오른쪽', () => {
+  it('left to right within a row', () => {
     const out = sortByPosition([item('b', 'B', 200, 0), item('a', 'A', 0, 0)])
     expect(out.map((i) => i.id)).toEqual(['a', 'b'])
   })
 
-  it('x 가 같은 세로 배치는 위 → 아래 — 행 후보를 뒤에서 뽑아도 순서가 뒤집히지 않는다', () => {
+  it('top to bottom in a column with the same x', () => {
     const out = sortByPosition([
       item('a', 'A', 0, 0),
       item('b', 'B', 0, 300),
@@ -36,8 +36,7 @@ describe('sortByPosition', () => {
     expect(out.map((i) => i.id)).toEqual(['a', 'b', 'c'])
   })
 
-  it('행 판정 허용오차는 프레임 높이의 50%', () => {
-    // height 1000 → tolerance 500. y=400 은 같은 행, y=600 은 다음 행.
+  it('the row tolerance is 50% of the frame height', () => {
     const out = sortByPosition([
       item('c', 'C', 0, 600),
       item('b', 'B', 100, 400),
@@ -46,7 +45,7 @@ describe('sortByPosition', () => {
     expect(out.map((i) => i.id)).toEqual(['b', 'a', 'c'])
   })
 
-  it('위 → 아래 순으로 행이 나온다', () => {
+  it('rows come out top to bottom', () => {
     const out = sortByPosition([
       item('r2l', 'x', 0, 2000, 100),
       item('r1r', 'x', 500, 0, 100),
@@ -56,7 +55,7 @@ describe('sortByPosition', () => {
     expect(out.map((i) => i.id)).toEqual(['r1l', 'r1r', 'r2l', 'r2r'])
   })
 
-  it('원본 배열을 바꾸지 않는다', () => {
+  it('does not change the original array', () => {
     const input = [item('b', 'B', 200, 0), item('a', 'A', 0, 0)]
     sortByPosition(input)
     expect(input.map((i) => i.id)).toEqual(['b', 'a'])
@@ -73,33 +72,33 @@ describe('sortByName', () => {
     expect(out.map((i) => i.name)).toEqual(['01 Cover', '02 About', '10 Contact'])
   })
 
-  it('숫자 없는 이름은 사전순', () => {
+  it('alphabetical without numbers', () => {
     const out = sortByName([item('b', 'beta', 0, 0), item('a', 'alpha', 0, 0)])
     expect(out.map((i) => i.name)).toEqual(['alpha', 'beta'])
   })
 
-  it('이름이 같으면 id 로 안정 정렬', () => {
+  it('sorts equal names by id', () => {
     const out = sortByName([item('b', 'same', 0, 0), item('a', 'same', 0, 0)])
     expect(out.map((i) => i.id)).toEqual(['a', 'b'])
   })
 })
 
 describe('compareNatural', () => {
-  it('대소문자를 구분하지 않는다', () => {
+  it('ignores case', () => {
     expect(compareNatural('Cover', 'cover')).toBe(0)
   })
 
-  it('접두사가 같으면 짧은 쪽이 먼저', () => {
+  it('the shorter one first when the prefix is equal', () => {
     expect(compareNatural('Project', 'Project-A')).toBeLessThan(0)
   })
 
-  it('숫자 구간은 수로 비교한다', () => {
+  it('compares runs of digits as numbers', () => {
     expect(compareNatural('p2', 'p10')).toBeLessThan(0)
   })
 })
 
 describe('sortByLayer', () => {
-  it('레이어 패널에서 위에 있는 것부터', () => {
+  it('from the top of the layers panel', () => {
     const out = sortByLayer([
       item('c', 'C', 0, 0, 100, 2),
       item('a', 'A', 0, 0, 100, 0),
@@ -108,7 +107,7 @@ describe('sortByLayer', () => {
     expect(out.map((row) => row.id)).toEqual(['a', 'b', 'c'])
   })
 
-  it('같은 자리면 캔버스 위치가 정한다 — 부모를 못 찾아 전부 0 인 경우', () => {
+  it('canvas position decides ties, such as when no parent is found', () => {
     const out = sortByLayer([item('b', 'B', 0, 300), item('a', 'A', 0, 0)])
     expect(out.map((row) => row.id)).toEqual(['a', 'b'])
   })
@@ -121,12 +120,12 @@ describe('sortItems', () => {
     item('c', '03 C', 400, 0, 100, 0)
   ]
 
-  it('뒤집기는 기준과 별개다', () => {
+  it('reversing is separate from the sort key', () => {
     expect(sortItems(rows, 'name').map((row) => row.id)).toEqual(['a', 'b', 'c'])
     expect(sortItems(rows, 'name', true).map((row) => row.id)).toEqual(['c', 'b', 'a'])
   })
 
-  it('원본 배열을 건드리지 않는다', () => {
+  it('does not touch the original array', () => {
     sortItems(rows, 'position', true)
     expect(rows.map((row) => row.id)).toEqual(['b', 'a', 'c'])
   })

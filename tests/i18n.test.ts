@@ -1,52 +1,23 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import {
-  currentLocale,
-  detectLocale,
-  formatNumber,
-  MESSAGE_KEYS,
-  setLocale,
-  t
-} from '../src/lib/i18n'
-
-afterEach(() => setLocale('en'))
-
-describe('detectLocale', () => {
-  it('한국어 태그만 ko, 나머지는 en', () => {
-    expect(detectLocale('ko')).toBe('ko')
-    expect(detectLocale('ko-KR')).toBe('ko')
-    expect(detectLocale('KO-kr')).toBe('ko')
-    expect(detectLocale('en-US')).toBe('en')
-    expect(detectLocale('ja')).toBe('en')
-    expect(detectLocale('')).toBe('en')
-  })
-})
+import { formatNumber, MESSAGE_KEYS, t } from '../src/lib/i18n'
 
 describe('t', () => {
-  it('언어를 바꾸면 같은 키가 다른 문장을 준다', () => {
-    expect(currentLocale()).toBe('en')
-    expect(t('app.export', { count: 3 })).toBe('Export PDF (3 pages)')
-    setLocale('ko')
-    expect(t('app.export', { count: 3 })).toBe('PDF 내보내기 (3쪽)')
+  it('fills in the {name} placeholders', () => {
+    expect(t('report.skipped', { name: 'Cover', reason: 'x' })).toContain('Cover')
   })
 
-  it('{name} 자리를 채운다', () => {
-    setLocale('ko')
-    expect(t('app.pageCount', { count: 3 })).toBe('3장')
-    expect(t('report.skipped', { name: 'Cover', reason: 'x' })).toBe('Cover 건너뜀: x')
-  })
-
-  it('영어 단복수를 처리한다', () => {
+  it('handles singular and plural', () => {
     expect(t('app.pageCount', { count: 1 })).toBe('1 page')
     expect(t('app.pageCount', { count: 4 })).toBe('4 pages')
+    expect(t('app.export', { count: 3 })).toBe('Export PDF (3 pages)')
   })
 
-  it('없는 파라미터는 자리 표시를 그대로 둔다 — 조용히 빈칸이 되지 않는다', () => {
-    setLocale('ko')
-    expect(t('app.pageCount')).toBe('{count}장')
+  it('keeps the placeholder of a missing value instead of leaving a blank', () => {
+    expect(t('image.warn', { hash: 'h' })).toBe('Image h: {detail}')
   })
 
-  it('font.loadFailed 의 사유 접미사 — 있으면 괄호, 없으면 생략', () => {
+  it('font.loadFailed: the reason in brackets, or nothing without one', () => {
     expect(t('font.loadFailed', { family: 'A', style: 'Bold', why: '' })).toBe(
       'Could not load the font file for A Bold.'
     )
@@ -57,19 +28,11 @@ describe('t', () => {
 })
 
 describe('progress.pageImages', () => {
-  it('여러 장이면 몇 번째인지 보여준다', () => {
-    setLocale('ko')
-    expect(t('progress.pageImages', { page: 3, pages: 11, current: 2, total: 5 })).toBe(
-      '3/11쪽 · 이미지 최적화 2/5'
-    )
+  it('shows which image it is on when there are several', () => {
+    expect(t('progress.pageImages', { page: 3, pages: 11, current: 2, total: 5 })).toContain('2/5')
   })
 
-  it('한 장뿐이면 "1/1" 을 붙이지 않는다', () => {
-    setLocale('ko')
-    expect(t('progress.pageImages', { page: 3, pages: 11, current: 1, total: 1 })).toBe(
-      '3/11쪽 · 이미지 최적화'
-    )
-    setLocale('en')
+  it('leaves out "1/1" for a single image', () => {
     expect(t('progress.pageImages', { page: 3, pages: 11, current: 1, total: 1 })).toBe(
       'Page 3/11 · optimizing image'
     )
@@ -77,15 +40,12 @@ describe('progress.pageImages', () => {
 })
 
 describe('formatNumber', () => {
-  it('OS 로캘이 아니라 현재 사전 언어를 따른다', () => {
-    setLocale('en')
-    expect(formatNumber(18901)).toBe('18,901')
-    setLocale('ko')
+  it('uses English separators whatever the system language', () => {
     expect(formatNumber(18901)).toBe('18,901')
   })
 })
 
-describe('사전 무결성', () => {
+describe('messages', () => {
   const PARAMS = {
     max: 1920,
     min: 640,
@@ -144,7 +104,7 @@ describe('사전 무결성', () => {
     times: 2.1,
     slotStyle: 'Bold',
     floor: '7.2MB',
-    sample: '가',
+    sample: 'x',
     type: 'SLICE',
     why: 'w',
     message: 'm',
@@ -162,23 +122,12 @@ describe('사전 무결성', () => {
     Unit: 'Frame'
   }
 
-  it('모든 키가 양 언어에서 비지 않은 문장을 준다', () => {
-    for (const locale of ['en', 'ko'] as const) {
-      setLocale(locale)
-      for (const key of MESSAGE_KEYS) {
-        const message = t(key, PARAMS)
-        expect(message.length, `${locale}:${key}`).toBeGreaterThan(0)
-        expect(message, `${locale}:${key} 에 안 채워진 자리가 있다`).not.toMatch(/\{\w+\}/)
-      }
-    }
-  })
-
-  it('영어 문장에 한글이 남아 있지 않다', () => {
-    setLocale('en')
+  it('every message has text, all placeholders filled, in English', () => {
     for (const key of MESSAGE_KEYS) {
-      // sample 파라미터는 글자 자체가 값이므로 제외하고 검사한다
-      const message = t(key, { ...PARAMS, sample: 'x' })
-      expect(message, `en:${key}`).not.toMatch(/[가-힣]/)
+      const message = t(key, PARAMS)
+      expect(message.length, key).toBeGreaterThan(0)
+      expect(message, `${key} has an unfilled placeholder`).not.toMatch(/\{\w+\}/)
+      expect(message, key).not.toMatch(/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/)
     }
   })
 })

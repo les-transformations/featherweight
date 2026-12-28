@@ -25,8 +25,7 @@ function frame(id: string, longEdge: number, images: ImageUsage[]): Preflight['f
 }
 
 describe('forecastImages', () => {
-  // A4(842pt) · 균형: 기준선 = max(min(2048, ceil(842×1.5)), 640) = 1263
-  it('프레임 예산을 넘는 큰 원본만 줄인다 — 작은 로고는 그대로', () => {
+  it('shrinks only originals over the frame budget, not small logos', () => {
     const preflight: Preflight = {
       frames: [frame('f1', 842, [usage('big', 595, 397), usage('logo', 120, 40)])],
       imageEdges: { big: 3000, logo: 400 },
@@ -39,7 +38,7 @@ describe('forecastImages', () => {
     })
   })
 
-  it('같은 이미지를 여러 프레임이 써도 하나로 센다', () => {
+  it('counts an image once across frames', () => {
     const preflight: Preflight = {
       frames: [
         frame('f1', 842, [usage('big', 595, 397)]),
@@ -55,7 +54,7 @@ describe('forecastImages', () => {
     })
   })
 
-  it('크기를 모르는 이미지는 줄임으로 세지 않는다 — 셀 근거가 없다', () => {
+  it('does not count images of unknown size as shrunk', () => {
     const preflight: Preflight = {
       frames: [frame('f1', 842, [usage('mystery', 595, 397)])],
       imageEdges: {},
@@ -69,7 +68,7 @@ describe('forecastImages', () => {
     })
   })
 
-  it('TILE 은 줄이지 않지만 이미지로는 센다', () => {
+  it('TILE is not shrunk but counts as an image', () => {
     const preflight: Preflight = {
       frames: [frame('f1', 842, [usage('pattern', 595, 397, 'TILE')])],
       imageEdges: { pattern: 3000 },
@@ -82,9 +81,7 @@ describe('forecastImages', () => {
     })
   })
 
-  it('하한(minEdge)을 올리면 그 아래 이미지는 어떤 프레임에서도 그대로다', () => {
-    // 300pt 자리라 목표는 하한(MIN_TARGET_LONG_EDGE)이 정한다. 1500px 원본은 그보다 커서 줄고,
-    // minEdge 를 1600 으로 올리면 그 아래라 어떤 프레임에서도 손대지 않는다.
+  it('raising the minimum leaves smaller images alone in every frame', () => {
     const preflight: Preflight = {
       frames: [frame('f1', 300, [usage('photo', 300, 200)])],
       imageEdges: { photo: 1500 },
@@ -99,7 +96,7 @@ describe('forecastImages', () => {
     })
   })
 
-  it('이미지가 없으면 전부 0', () => {
+  it('all 0 without images', () => {
     const preflight: Preflight = { frames: [frame('f1', 842, [])], imageEdges: {}, textRejects: [] }
     expect(forecastImages(preflight, DEFAULT_SETTINGS)).toMatchObject({
       total: 0,
@@ -122,24 +119,24 @@ describe('uniformSize', () => {
     textCount: 0
   })
 
-  it('전부 같은 크기면 그 크기', () => {
+  it('the size when all are equal', () => {
     expect(uniformSize([item('a', 595, 842), item('b', 595, 842)])).toEqual({
       width: 595,
       height: 842
     })
   })
 
-  it('하나라도 다르면 null', () => {
+  it('null when any differs', () => {
     expect(uniformSize([item('a', 595, 842), item('b', 1920, 1080)])).toBeNull()
   })
 
-  it('비어 있으면 null', () => {
+  it('null when empty', () => {
     expect(uniformSize([])).toBeNull()
   })
 })
 
 describe('unifyMissingGlyphs', () => {
-  it('글자만 다른 "폰트에 없는 글자" 를 한 사유로 모은다', () => {
+  it('gathers "letters missing from the font" into one reason', () => {
     const unified = unifyMissingGlyphs([
       { nodeId: 'a', reason: { code: 'font.missingGlyphs', params: { count: 1, sample: '–' } } },
       { nodeId: 'b', reason: { code: 'reject.stroked' } },
@@ -153,7 +150,7 @@ describe('unifyMissingGlyphs', () => {
     expect(unified[1].reason).toEqual({ code: 'reject.stroked' })
   })
 
-  it('견본이 잘린 노드가 있으면 개수를 더해 어림한다', () => {
+  it('adds the counts when a sample was cut', () => {
     const unified = unifyMissingGlyphs([
       {
         nodeId: 'a',
@@ -164,14 +161,14 @@ describe('unifyMissingGlyphs', () => {
     expect(unified[0].reason.params).toEqual({ count: 10, sample: 'abcdef' })
   })
 
-  it('없으면 그대로', () => {
+  it('unchanged without any', () => {
     const items = [{ nodeId: 'a', reason: { code: 'reject.stroked' as const } }]
     expect(unifyMissingGlyphs(items)).toEqual(items)
   })
 })
 
 describe('groupReasons', () => {
-  it('같은 사유를 묶고 많은 것부터, 노드 id 를 모아 둔다', () => {
+  it('groups equal reasons, most first, and collects node ids', () => {
     const groups = groupReasons([
       { reason: 'stroke', id: 'a' },
       { reason: 'gradient', id: 'b' },
@@ -183,7 +180,7 @@ describe('groupReasons', () => {
     ])
   })
 
-  it('비어 있으면 비어 있다', () => {
+  it('empty when empty', () => {
     expect(groupReasons([])).toEqual([])
   })
 })
