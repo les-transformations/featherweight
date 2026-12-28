@@ -95,10 +95,6 @@ const zipPath = join(DIST, `${stem}.zip`)
 await rm(zipPath, { force: true })
 await zipDirectory(stage, zipPath, stem)
 
-// The README links to this copy, so the download works without a GitHub release
-await mkdir(join(ROOT, 'download'), { recursive: true })
-await cp(zipPath, join(ROOT, 'download', `${stem}.zip`))
-
 const size = (await stat(zipPath)).size
 console.log(`${zipPath}  ${size.toLocaleString()} bytes`)
 console.log('압축을 풀고 manifest.json 을 import 하면 됩니다')

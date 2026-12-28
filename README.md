@@ -8,7 +8,7 @@ our learner handbooks, and it works for any text-heavy document or deck.
 This is Suraasa's own version of the open-source plugin Featherweight. It works separately from the
 one on the Figma Community: you install it from this page, and updates come from here too.
 
-**[Download the plugin](https://github.com/les-transformations/featherweight/raw/main/download/featherweight-suraasa.zip)** · [How to add it to Figma](#add-it-to-figma)
+**[Download the plugin](https://github.com/les-transformations/featherweight/releases/latest/download/featherweight-suraasa.zip)** · [How to add it to Figma](#add-it-to-figma) · [All releases](https://github.com/les-transformations/featherweight/releases)
 
 ## Why we use it
 
@@ -30,7 +30,7 @@ instead.
 
 You need the Figma desktop app. Each person does this once on their own computer.
 
-1. [Download the zip](https://github.com/les-transformations/featherweight/raw/main/download/featherweight-suraasa.zip)
+1. [Download the zip](https://github.com/les-transformations/featherweight/releases/latest/download/featherweight-suraasa.zip)
    and unzip it.
 2. Move the `featherweight-suraasa` folder somewhere permanent, such as Documents. Figma remembers
    where it is, so the plugin stops working if the folder moves.
@@ -67,7 +67,7 @@ You can keep both. For the fixes listed below, run the one named **Featherweight
 
 ## What this version adds
 
-Based on Featherweight 3.3.0, with three changes. Before them, these text boxes were exported as
+Based on Featherweight 3.3.0. Before these changes, the first three kinds of text box were exported as
 drawings, which made the file bigger.
 
 - **Several colours in one text box.** A heading and body text in different colours, or a coloured
@@ -76,6 +76,9 @@ drawings, which made the file bigger.
   letters like "p" and "g".
 - **Unusual paragraph types.** Pasted text can contain a paragraph type that Figma does not share with
   plugins. The rest of the text box no longer suffers for it.
+- **Suraasa's details on every PDF.** Author is "Creatives at Suraasa", content creator is "Suraasa", and
+  encoding software is "Featherweight" with its version. The title is the document name, and the
+  language is set to English.
 
 ## Fonts
 
@@ -116,10 +119,12 @@ npm run dev       # rebuild on every change
 npm test          # unit tests
 npm run lint      # eslint and prettier
 npm run build     # production build
-npm run package   # after a build: refresh the zip in download/
+npm run package   # after a build: make the release zip in dist/
 ```
 
 To try a local build, import the `manifest.json` that `npm run build` creates in this folder.
+
+The author, creator, encoding software and language are set in `src/ui/pdf.ts`.
 
 `package.json` still has the original plugin's Figma ID. Replace it with your own before publishing
 this version anywhere on Figma.
