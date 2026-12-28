@@ -44,9 +44,8 @@ jobs:
           # zip 이 안 나왔는데 빈 릴리즈가 나가는 것보다 실패가 낫다
           fail_on_unmatched_files: true
           body: |
-            압축을 풀고 Figma 데스크톱에서
-            **Plugins → Development → Import plugin from manifest…** 로 `manifest.json` 을 고르면 된다.
-            자세한 건 패키지 안 `INSTALL.md` 참고.
+            Download `featherweight-suraasa.zip`, unzip it and keep the folder somewhere permanent.
+            In the Figma desktop app, choose **Plugins → Development → Import plugin from manifest…**
+            and pick `manifest.json` in that folder.
 
-            공개 폰트(Pretendard 등)는 플러그인이 내보낼 때 알아서 받아 온다.
-            그 외 서체만 UI 에서 파일을 한 번 넣으면 된다.
+            To update, replace the old folder with the new one, in the same place.

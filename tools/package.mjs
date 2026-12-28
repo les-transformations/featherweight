@@ -57,7 +57,7 @@ await writeFile(
   `# Featherweight (Suraasa)
 
 Exports Figma frames and slides as small PDFs with real fonts.
-Suraasa's version of Featherweight ${pkg.version}.
+Version ${pkg.version}, based on Featherweight ${pkg.version.split('-')[0]}.
 
 ## Add it to Figma
 
