@@ -66,8 +66,7 @@ export type OutlineCost = {
   vectorBytes: number
 }
 
-/** Document properties of every exported PDF. macOS shows them as Content creator and Encoding software */
-export const CREATOR = 'Suraasa'
+/** macOS shows this as Encoding software */
 export const PRODUCER = `Featherweight ${PLUGIN_VERSION} via Figma`
 /** Tells screen readers how to pronounce the text */
 export const LANGUAGE = 'en'
@@ -111,11 +110,13 @@ export async function mergePdfs(
   if (tagged.length === out.getPageCount()) writeTags(out, tagged)
 
   out.setTitle(meta.title, { showInWindowTitleBar: true })
-  out.setAuthor(meta.author || DEFAULT_AUTHOR)
+  const author = meta.author || DEFAULT_AUTHOR
+  out.setAuthor(author)
+  // Since macOS 14, Finder shows the content creator as the author too, whatever the author is
+  out.setCreator(author)
   if (meta.subject) out.setSubject(meta.subject)
   // pdf-lib puts spaces between keywords, which would run words of one keyword into the next
   if (meta.keywords) out.setKeywords([meta.keywords])
-  out.setCreator(CREATOR)
   out.setProducer(PRODUCER)
   out.setLanguage(LANGUAGE)
   out.setCreationDate(meta.createdAt)
