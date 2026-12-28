@@ -84,7 +84,10 @@ export type OutlineCost = {
   vectorBytes: number
 }
 
-export const PRODUCER = 'Featherweight'
+/** Document properties of every exported PDF. macOS shows them as Author, Content creator and Encoding software */
+export const AUTHOR = 'Creatives at Suraasa'
+export const CREATOR = 'Suraasa'
+export const PRODUCER = 'Featherweight via Figma'
 
 /**
  * 부분 PDF 들을 index 순으로 이어 붙인다.
@@ -120,8 +123,9 @@ export async function mergePdfs(
   }
 
   out.setTitle(meta.title)
+  out.setAuthor(AUTHOR)
+  out.setCreator(CREATOR)
   out.setProducer(PRODUCER)
-  out.setCreator(PRODUCER)
   out.setCreationDate(meta.createdAt)
   out.setModificationDate(meta.createdAt)
 

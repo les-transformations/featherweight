@@ -2,7 +2,15 @@ import { t } from '../src/lib/i18n'
 import { PDFDocument } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 
-import { measureImages, MergeMeta, MergePart, mergePdfs, PRODUCER } from '../src/ui/pdf'
+import {
+  AUTHOR,
+  CREATOR,
+  measureImages,
+  MergeMeta,
+  MergePart,
+  mergePdfs,
+  PRODUCER
+} from '../src/ui/pdf'
 
 /** mergePdfs 는 통계도 같이 돌려준다. 여기 테스트는 바이트만 본다. */
 async function mergeBytes(parts: MergePart[], meta: MergeMeta): Promise<Uint8Array> {
@@ -68,6 +76,8 @@ describe('mergePdfs', () => {
     const out = await PDFDocument.load(merged, { updateMetadata: false })
 
     expect(out.getTitle()).toBe('이력서')
+    expect(out.getAuthor()).toBe(AUTHOR)
+    expect(out.getCreator()).toBe(CREATOR)
     expect(out.getProducer()).toBe(PRODUCER)
     expect(out.getCreationDate()?.getTime()).toBe(CREATED_AT.getTime())
   })
