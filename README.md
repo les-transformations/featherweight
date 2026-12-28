@@ -1,4 +1,4 @@
-![Featherweight: white feather logo and wordmark over coral feathers](docs/brand/banner.jpg)
+![Featherweight: white feather logo and wordmark over green feathers](docs/brand/banner.jpg)
 
 # Featherweight for Suraasa
 
